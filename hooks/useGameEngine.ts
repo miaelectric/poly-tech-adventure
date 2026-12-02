@@ -27,8 +27,11 @@ const DRAIN_CAP = 150;
 const QUIZ_RESULT_MS = 1500;
 const QUIZ_BOOST_MS = 2000;
 const QUIZ_PENALTY = 0.25;
+/** 손동작 조작: 제스처 입력이 키보드보다 느려 에너지 감소를 늦춤 */
+const HAND_DECAY_MUL = 0.6;
 
-export type Action = "turn" | "climb";
+/** turn/climb: 키보드·터치 (바라보는 방향 기준), left/right: 손동작 엄지 방향 (화면 기준 절대 방향) */
+export type Action = "turn" | "climb" | "left" | "right";
 export type Dir = 1 | -1;
 
 export interface Pad {
@@ -52,6 +55,8 @@ export interface Fx {
 
 export interface EngineState {
   charId: CharacterId;
+  /** 손동작(카메라) 조작 중 */
+  handMode: boolean;
   pads: Pad[];
   idx: number;
   facing: Dir;
@@ -113,11 +118,11 @@ function generatePads(from: Pad, count: number): Pad[] {
   return out;
 }
 
-export function createState(charId: CharacterId, best: number): EngineState {
+export function createState(charId: CharacterId, best: number, handMode = false): EngineState {
   const ground: Pad = { id: 0, x: VIEW_W / 2 - PAD_W / 2, y: VIEW_H - 150, dir: 1, hasDataChip: false, litAt: -1e9 };
   const pads = [ground, ...generatePads(ground, 30)];
   return {
-    charId, pads, idx: 0, facing: 1,
+    charId, handMode, pads, idx: 0, facing: 1,
     x: ground.x + PAD_W / 2, y: ground.y,
     jumping: false, jumpFrom: { x: 0, y: 0 }, jumpTo: { x: 0, y: 0 }, jumpT: 0, jumpMs: JUMP_MS,
     landAt: -1e9, queued: null,
@@ -135,7 +140,8 @@ export function createState(charId: CharacterId, best: number): EngineState {
 export function decayRate(s: EngineState): number {
   const base = 0.00008 + Math.min(s.floor, DRAIN_CAP) * 0.000003;
   // E조인간 - 프로토콜 안정화: decayRate * 0.9
-  return s.charId === "e_human" ? base * SKILL.E_HUMAN_DECAY_MUL : base;
+  const skill = s.charId === "e_human" ? base * SKILL.E_HUMAN_DECAY_MUL : base;
+  return s.handMode ? skill * HAND_DECAY_MUL : skill;
 }
 
 /** 한 칸 이동 시 에너지 회복량 */
@@ -162,6 +168,7 @@ interface Options {
   charId: CharacterId;
   onGameOver: (score: number) => void;
   onUnlock: (id: CharacterId) => void;
+  handMode?: boolean;
 }
 
 export interface QuizView {
@@ -171,9 +178,9 @@ export interface QuizView {
   exempt: boolean;
 }
 
-export function useGameEngine({ charId, onGameOver, onUnlock }: Options) {
+export function useGameEngine({ charId, onGameOver, onUnlock, handMode = false }: Options) {
   const stateRef = useRef<EngineState>(null as unknown as EngineState);
-  if (!stateRef.current) stateRef.current = createState(charId, getInt(KEYS.best));
+  if (!stateRef.current) stateRef.current = createState(charId, getInt(KEYS.best), handMode);
 
   const cbRef = useRef({ onGameOver, onUnlock });
   cbRef.current = { onGameOver, onUnlock };
@@ -207,7 +214,11 @@ export function useGameEngine({ charId, onGameOver, onUnlock }: Options) {
     const next = s.pads[s.idx + 1];
     if (!next) return;
     const fever = isFever(s, now);
-    let dir: Dir = action === "turn" ? (-s.facing as Dir) : s.facing;
+    let dir: Dir =
+      action === "left" ? -1
+      : action === "right" ? 1
+      : action === "turn" ? (-s.facing as Dir)
+      : s.facing;
 
     // 안영휘 - 하이퍼 부스트: 피버 중에는 어떤 버튼이든 정답 방향으로 전진
     if (fever) dir = next.dir;

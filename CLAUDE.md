@@ -1,0 +1,109 @@
+# CLAUDE.md — 폴리의 테크 모험 (Poly's Tech Adventure)
+
+> 이 저장소에서 작업하는 Claude(및 사람)를 위한 프로젝트 안내서.
+> **사용자와의 대화는 한국어로 한다.** 기획은 [docs/PRD.md](docs/PRD.md), 기술 명세는 [docs/TRD.md](docs/TRD.md)를 따른다.
+> 기능·구조·명령어를 바꾸면 같은 작업 안에서 이 파일, TRD, README를 함께 갱신한다.
+
+---
+
+## 1. 한눈에 보기
+
+- **장르:** '무한의 계단'식 하이퍼 캐주얼 웹 게임을 스마트 물류 컨베이어 테마로 바꾼 것. 오르기(CLIMB)와 방향 전환(TURN) 두 가지 조작으로 발판을 오른다.
+- **기술:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · Canvas 2D 렌더링 · Neon Postgres(`@neondatabase/serverless`) · Vercel(`sin1` 리전) · MediaPipe Hand Landmarker(`@mediapipe/tasks-vision` 1.2.3, 손동작 조작).
+- **조작 방법:**
+  - 키보드: `A`/`←`/`Space` = TURN, `D`/`→`/`Enter` = CLIMB, `Esc`/`P` = 일시정지, 퀴즈는 `1`~`3`
+  - 터치: 화면 하단 버튼
+  - **손동작(카메라):** 주먹 쥐고 엄지 👈/👉 = 그 방향 발판으로, 👍 = 시작/재가동, 👎 = 일시정지, 퀴즈는 손가락 1·2·3개
+- **화면 흐름:** S1 시작 → S2 인게임(+ S3 보안 퀴즈 게이트) → S4 결과·명예의 전당 TOP 20. 세 화면 모두 [app/page.tsx](app/page.tsx) 한 페이지 안에서 `screen` 상태로 전환한다.
+
+## 2. 명령어
+
+| 명령 | 설명 |
+|---|---|
+| `npm install` | 의존성 설치. `postinstall`이 MediaPipe WASM을 `public/mediapipe/wasm`으로 복사한다 |
+| `npm run dev` | 개발 서버 http://localhost:3000 (실행 전에 WASM 복사) |
+| `npm run build` | WASM 복사 → (DATABASE_URL이 있으면) DB 스키마 적용 → `next build` |
+| `npm run lint` / `npx tsc --noEmit` | 린트 / 타입 검사. 테스트 프레임워크는 없다 |
+| `npm run env:pull` | Vercel에서 `.env.local`(개발 DB)과 `.env.prod.local`(운영 DB)을 받는다. `vercel login`과 `vercel link`가 먼저 필요하다 |
+| `npm run db:schema` / `db:schema:prod` | `db/schema.sql`을 개발 DB / 운영 DB에 적용한다. 여러 번 실행해도 안전하다 |
+
+- **Node.js 22 이상**이 필요하다. `scripts/apply_schema.mjs`가 전역 `WebSocket`을 쓰기 때문이다.
+- `DATABASE_URL`이 없으면 개발 모드에서는 **메모리 랭킹**(서버를 다시 켜면 초기화)으로 동작한다. 따라서 DB 없이도 `npm install && npm run dev`만으로 바로 실행된다.
+- `.env.local` 같은 env 파일은 커밋하지 않는다(`.gitignore`의 `.env*` 규칙). 예시는 `.env.example`에 있다.
+
+## 3. 파일 구조
+
+```
+app/
+  page.tsx               S1 시작 / S2 게임 / S4 결과 화면, 손동작 스위치, 점수 전송
+  layout.tsx, globals.css
+  api/games/route.ts     POST: 게임 시작 시 game_id 발급
+  api/scores/route.ts    GET: TOP 20 / POST: 점수 등록 (검증 → lib/score_store.js)
+components/
+  GameCanvas.tsx         게임 루프(rAF), 키보드·터치·손동작 입력, 퀴즈·일시정지 창
+  game/renderer.ts       Canvas 렌더링: 배경 4구역, 발판, 캐릭터, HUD, 박정용 경로 가이드
+  HandCam.tsx            카메라 미리보기 + 손 뼈대, useHandStatus / useHandEvents 훅
+  CharacterAvatar.tsx, TechHero.tsx, Leaderboard.tsx
+hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 6가지 캐릭터 스킬
+lib/
+  characters.ts          캐릭터 6종 + 스킬 수치 SKILL (클라이언트·서버 공용)
+  game_rules.js          닉네임·점수·game_id 검증, 최소 플레이 시간 (화면과 API가 같이 씀)
+  score_store.js         DB 접근은 이 파일에서만 한다 (Neon / 개발용 메모리)
+  quiz.ts                퀴즈 16문제, 게이트 섹터(30·50·80, 이후 50마다)
+  storage.ts             localStorage 래퍼 + 키 이름 모음(KEYS)
+  sound.ts, avatars.ts
+  hand/classifier.ts     손 랜드마크 → 제스처·손가락 개수 (camera/의 gesture_classifier.py 이식)
+  hand/tracker.ts        웹캠 + HandLandmarker 싱글턴, gesture/count 이벤트
+db/schema.sql            poly_tech_games, poly_tech_scores
+scripts/
+  apply_schema.mjs       스키마 적용
+  copy_mediapipe.mjs     node_modules → public/mediapipe/wasm 복사
+public/models/hand_landmarker.task   손 인식 모델 (7.8MB, 커밋되어 있음)
+public/mediapipe/        WASM 복사본 (자동 생성, 커밋 안 함)
+docs/PRD.md, docs/TRD.md
+code.html, screen.png    이전 디자인 시안 (앱에서 사용하지 않음)
+camera/                  원본 파이썬 손동작 인식기 (로컬 참고용, .gitignore에 포함되어 커밋 안 함)
+```
+
+## 4. 핵심 규칙과 주의할 점
+
+### 게임 엔진 (`hooks/useGameEngine.ts`)
+- 상태는 `stateRef`(뮤터블 객체)에 둔다. React state는 퀴즈 창과 일시정지 표시에만 쓴다. `tick(now, dt)`은 `GameCanvas`의 rAF 루프가 호출한다.
+- `Action`은 네 가지다.
+  - `turn` / `climb`: 키보드·터치용. 캐릭터가 바라보는 방향 기준이다.
+  - `left` / `right`: 손동작용. 화면 기준 절대 방향이다.
+- 이동 중에 들어온 입력은 하나까지 `queued`에 저장해 두었다가 착지하면 실행한다.
+- 스킬 수치는 `lib/characters.ts`의 `SKILL`에서 바꾼다. 스킬 명세는 TRD §3.3에 있다.
+- 손동작 모드(`handMode`)에서는 에너지 감소에 `HAND_DECAY_MUL = 0.6`을 곱한다.
+- 해금 기준은 localStorage `poly_tech_best_score`(개인 최고 기록)이다. 개발 모드에서는 설정 창에 '전체 해금' 토글이 있다.
+- 개발 모드에서는 콘솔에서 `window.__polyTech()`로 엔진 상태를 볼 수 있다.
+
+### 랭킹 API (TRD §5)
+- 게임을 시작할 때 `POST /api/games`로 `game_id`를 받는다. 점수는 `POST /api/scores`로 보낸다.
+- 서버는 advisory lock → 중복 제출 확인 → 플레이 시간 검증(DB 시계, `max(1.5s, (score−30)/8 s)`) → 저장 순서로 처리한다.
+- 검증 규칙을 바꿀 때는 `lib/game_rules.js` 한 곳만 고친다(화면과 API가 같이 씀).
+- 모든 API 응답에 `Cache-Control: no-store`를 붙인다. 운영 환경에서 DB가 없으면 503을 돌려준다.
+
+### 손동작 조작 (TRD §6)
+- `lib/hand/classifier.ts`는 `camera/camera_V1.2/camera/gesture_classifier.py`와 **같은 규칙과 임계값**을 써야 한다. 파이썬 쪽을 바꾸면 여기도 같이 바꾼다.
+  - 2026-12-02에 합성 손 3,000개로 비교했을 때 결과가 모두 일치했다.
+- 좌표는 거울 기준이다(x → 1 − x, world x 부호 반전). 내가 엄지를 내 오른쪽으로 향하면 `THUMB_RIGHT`이다.
+- 이벤트는 "확정값이 바뀔 때"만 보낸다. 같은 방향으로 연달아 가려면 주먹 → 엄지 → 주먹 → 엄지처럼 엄지를 한 번 접었다 펴야 한다.
+- 퀴즈 개수(`count`)는 검지~새끼 중 하나라도 펴졌을 때만 센다. 엄지만 세운 주먹이 1번 답으로 읽히지 않게 하기 위해서다.
+- WASM은 커밋하지 않는다. 설치된 `@mediapipe/tasks-vision` 버전과 맞추려고 `copy_mediapipe.mjs`가 복사한다. 패키지 버전을 올리면 모델·API 호환성을 확인한다.
+- 카메라는 **https 또는 localhost**에서만 켜진다. 휴대폰 테스트는 Vercel 배포 주소에서 한다.
+
+### 화면 레이아웃
+- 휴대폰 기준 폭 430px 이하의 카드형 레이아웃이다.
+- 시작 화면의 START 버튼과 결과 화면의 버튼은 `sticky bottom-0`으로 화면 아래에 고정되어 있다. 이 sticky가 동작하도록 카드에는 `overflow-hidden`이 아니라 `overflow-clip`을 쓴다.
+- 하단 요소에는 `env(safe-area-inset-bottom)` 여백을 준다.
+- 색상 토큰은 `tailwind.config.ts`에 있다(배경 `#0B1120`, 시안 `#06B6D4`, 블루 `#3B82F6`, 앰버 `#F59E0B`). 숫자와 영문은 Orbitron, 한글은 Do Hyeon 글꼴을 쓴다.
+
+## 5. 문서와 코드가 다른 곳 (알고 있는 것)
+- TRD §1은 "Next.js 14+"라고 적혀 있지만 실제로는 15.5를 쓴다. TRD §2 스키마에는 `game_id`가 빠져 있고, 실제 스키마는 §5와 `db/schema.sql`이 기준이다.
+- PRD의 안영휘 스킬은 "15회 오타 없이"라고만 되어 있지만, 코드는 TRD의 "입력 간격 0.4초 이내" 조건을 따른다.
+- 퀴즈 오답 패널티는 에너지 −25%이고, 에너지가 0.12 아래로는 내려가지 않는다. 구병모는 패널티를 면제받는다.
+
+## 6. 변경 이력
+- **2026-12-02** 손동작(카메라) 조작을 추가했다(`lib/hand/*`, `components/HandCam.tsx`, 엔진 `left`/`right` 액션, TRD §6). 휴대폰에서 START 버튼이 화면 아래로 잘리던 문제를 고쳤다(sticky 하단 버튼, 헤더 축소, safe-area). TRD 마크다운 형식을 정리했다. 이 CLAUDE.md와 README.md를 새로 만들었다.
+- **이전 커밋:** 랭킹 API를 game_id 방식으로 재구성했다(advisory lock). Vercel 함수 리전을 sin1로 설정했다. 스마트 물류 테마와 캐릭터 6종 스킬을 넣었다.

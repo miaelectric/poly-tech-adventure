@@ -7,6 +7,8 @@ export const KEYS = {
   character: "poly_tech_character",
   /** 개발 모드 전체 해금 토글 */
   devUnlockAll: "poly_tech_dev_unlock_all",
+  /** 손동작(카메라) 조작 켜짐 */
+  hand: "poly_tech_hand_control",
 } as const;
 
 const fallback = new Map<string, string>();

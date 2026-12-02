@@ -22,7 +22,12 @@ CREATE TABLE IF NOT EXISTS poly_tech_scores (
 );
 
 CREATE INDEX idx_poly_tech_scores_score ON poly_tech_scores(score DESC);
+```
 
+## 3. 캐릭터 시스템
+
+### 3.1 캐릭터 타입 정의
+```ts
 export type CharacterId =
   | 'e_human'     // E조인간 (기본)
   | 'lim_junga'   // 임정아 (20)
@@ -40,49 +45,39 @@ export interface CharacterSpec {
   skillDescription: string;
   themeColor: string;
 }
+```
 
-3.2 해금 상태 저장 (Client Storage)
-브라우저 localStorage 키 poly_tech_best_score에 사용자의 최고 도달 섹터를 저장.
+### 3.2 해금 상태 저장 (Client Storage)
+- 브라우저 localStorage 키 `poly_tech_best_score`에 사용자의 최고 도달 섹터를 저장.
+- `bestScore >= character.unlockScore` 조건 충족 시 캐릭터 선택 UI에서 잠금 해제(Unlock) 처리. (테스트 편의를 위해 개발 모드에서는 전체 해금 토글 지원 권장)
 
-bestScore >= character.unlockScore 조건 충족 시 캐릭터 선택 UI에서 잠금 해제(Unlock) 처리. (테스트 편의를 위해 개발 모드에서는 전체 해금 토글 지원 권장)
+### 3.3 스킬 엔진 로직 구현 명세 (`hooks/useGameEngine.ts`)
 
-3.3 스킬 엔진 로직 구현 명세 (hooks/useGameEngine.ts)
-E조인간 (e_human) - 프로토콜 안정화:
+#### E조인간 (`e_human`) - 프로토콜 안정화
+- 기본 프레임당 에너지 감소량 `decayRate`에 0.9 가중치 적용 (`decayRate * 0.9`).
 
-기본 프레임당 에너지 감소량 decayRate에 0.9 가중치 적용 (decayRate * 0.9).
+#### 임정아 (`lim_junga`) - 데이터 최적화
+- 발판 생성 시 15% 확률로 `hasDataChip: true` 속성 부여. 해당 발판 도달 시 `score += 2` 보너스 가산.
 
-임정아 (lim_junga) - 데이터 최적화:
+#### 박정용 (`park_jy`) - 경로 예측 알고리즘
+- 렌더링 레이어에서 현재 위치 기준 `index + 1` ~ `index + 5` 발판 사이에 발광하는 점선(SVG/Canvas Line)으로 이동 경로 가이드 렌더링.
 
-발판 생성 시 15% 확률로 hasDataChip: true 속성 부여. 해당 발판 도달 시 score += 2 보너스 가산.
+#### 길완제 (`gil_wj`) - 긴급 백업 시스템
+- 게임 시작 시 `hasShield = true` 초기화.
+- 사용자의 입력 방향(TURN vs CLIMB)이 다음 발판 방향과 불일치할 때, `hasShield === true`이면 게임 오버를 취소하고 자동으로 올바른 방향으로 보정 이동한 뒤 `hasShield = false`로 전환 (실드 파괴 이펙트 출력).
 
-박정용 (park_jy) - 경로 예측 알고리즘:
+#### 안영휘 (`ahn_yh`) - 하이퍼 부스트
+- 연속 입력 카운터 `combo` 추적 (입력 간격 0.4초 이내 유지 시 증가).
+- `combo >= 15` 도달 시 `isFeverMode = true` (3초간 유지). 피버 모드 중에는 어떤 버튼(좌/우)을 눌러도 자동으로 정답 방향으로 초고속 전진하며 에너지 감소 중지.
 
-렌더링 레이어에서 현재 위치 기준 index + 1 ~ index + 5 발판 사이에 발광하는 점선(SVG/Canvas Line)으로 이동 경로 가이드 렌더링.
+#### 구병모 (`koo_bm`) - 마스터 오버클럭
+- 한 칸 이동 시 에너지 회복량 `healAmount * 1.3` 적용.
+- 퀴즈 게이트에서 오답 선택 시 패널티(시간 감소 또는 정지) 스킵 후 즉시 정상 진행.
 
-길완제 (gil_wj) - 긴급 백업 시스템:
-
-게임 시작 시 hasShield = true 초기화.
-
-사용자의 입력 방향(TURN vs CLIMB)이 다음 발판 방향과 불일치할 때, hasShield === true이면 게임 오버를 취소하고 자동으로 올바른 방향으로 보정 이동한 뒤 hasShield = false로 전환 (실드 파괴 이펙트 출력).
-
-안영휘 (ahn_yh) - 하이퍼 부스트:
-
-연속 입력 카운터 combo 추적 (입력 간격 0.4초 이내 유지 시 증가).
-
-combo >= 15 도달 시 isFeverMode = true (3초간 유지). 피버 모드 중에는 어떤 버튼(좌/우)을 눌러도 자동으로 정답 방향으로 초고속 전진하며 에너지 감소 중지.
-
-구병모 (koo_bm) - 마스터 오버클럭:
-
-한 칸 이동 시 에너지 회복량 healAmount * 1.3 적용.
-
-퀴즈 게이트에서 오답 선택 시 패널티(시간 감소 또는 정지) 스킵 후 즉시 정상 진행.
-
-4. 스마트 물류 컨베이어 비주얼 구현 가이드
-발판(Node) 디자인: 단순 계단 블록 대신, 금속 프레임 + 내부 네온 스트립 + 방향 화살표(LED)가 표시된 스마트 물류 컨베이어 패드 형태로 스타일링.
-
-배경 레이어: 패럴랙스(Parallax) 스크롤을 적용하여 층수가 올라갈수록 1층 입출고장 → 자동화 분류 라인 → 고공 AGV 허브 → 중앙 AI 관제탑 순으로 배경 톤과 구조물이 변화하도록 구현.
-
-캐릭터 그래픽: 초기 MVP 단계에서는 각 캐릭터의 특징(로봇 바이저, 여교수/남교수 헤어스타일·안경·정장·소품)이 뚜렷하게 구분되는 고해상도 2D SVG 또는 픽셀/벡터 스프라이트로 컴포넌트화(components/CharacterAvatar.tsx)하여 렌더링.
+## 4. 스마트 물류 컨베이어 비주얼 구현 가이드
+- **발판(Node) 디자인:** 단순 계단 블록 대신, 금속 프레임 + 내부 네온 스트립 + 방향 화살표(LED)가 표시된 스마트 물류 컨베이어 패드 형태로 스타일링.
+- **배경 레이어:** 패럴랙스(Parallax) 스크롤을 적용하여 층수가 올라갈수록 1층 입출고장 → 자동화 분류 라인 → 고공 AGV 허브 → 중앙 AI 관제탑 순으로 배경 톤과 구조물이 변화하도록 구현.
+- **캐릭터 그래픽:** 초기 MVP 단계에서는 각 캐릭터의 특징(로봇 바이저, 여교수/남교수 헤어스타일·안경·정장·소품)이 뚜렷하게 구분되는 고해상도 2D SVG 또는 픽셀/벡터 스프라이트로 컴포넌트화(`components/CharacterAvatar.tsx`)하여 렌더링.
 
 ## 5. 랭킹 DB · API 명세
 
@@ -138,3 +133,25 @@ LIMIT 20;
 | 503 | `ranking_unavailable` | 운영 환경에 DATABASE_URL 없음 |
 
 모든 API 응답에 `Cache-Control: no-store`. DB 접근은 `lib/score_store.js` 한 곳에서만 한다(개발 모드 + DB 없음 → 메모리 저장소, 파일 저장 없음).
+
+## 6. 손동작(카메라) 조작
+
+`camera/`의 파이썬 손동작 인식기(MediaPipe Hand Landmarker + `gesture_classifier.py`)를 브라우저용으로 옮겼다.
+
+- **인식:** `@mediapipe/tasks-vision`의 `HandLandmarker`(VIDEO 모드, 손 1개). WASM은 `scripts/copy_mediapipe.mjs`가 설치·빌드 때 `public/mediapipe/wasm`으로 복사하고, 모델은 `public/models/hand_landmarker.task`를 쓴다.
+- **판별:** `lib/hand/classifier.ts`는 `gesture_classifier.py`와 같은 규칙(3D 월드 좌표 + 화면 2D 보조)을 따른다. 합성 손 3,000개로 비교했을 때 파이썬 결과와 모두 일치했다.
+- **추적:** `lib/hand/tracker.ts`는 화면이 바뀌어도 카메라를 유지하는 싱글턴이다. 좌표는 거울 기준이고 이벤트는 두 가지다.
+  - `gesture`: 같은 판정이 3프레임 이어지면 확정하고, 확정값이 바뀔 때 보낸다.
+  - `count`: 손가락 개수를 5프레임 안정화해서 보낸다. 검지~새끼가 하나라도 펴졌을 때만 센다(엄지만 세운 주먹은 0).
+- **조작:**
+
+| 화면 | 손동작 | 동작 |
+| :--- | :--- | :--- |
+| 시작 | 👍 | 시스템 가동 (START) |
+| 게임 | ✊ + 👈 / 👉 | 화면 기준 왼쪽/오른쪽 발판으로 이동 (`Action` `left`/`right`) |
+| 게임 | 👎 | 일시정지 / 재개 |
+| 퀴즈 | 손가락 1·2·3개 | 1·2·3번 답 |
+| 결과 | 👍 | 재가동 (RETRY) |
+
+- **난이도 보정:** 제스처 입력은 키보드보다 느려서, 손동작 모드에서는 에너지 감소에 `HAND_DECAY_MUL = 0.6`을 곱한다.
+- **설정 저장:** localStorage `poly_tech_hand_control`에 켜짐 여부를 저장한다. 켜져 있으면 다음 방문 때 카메라를 바로 켠다.

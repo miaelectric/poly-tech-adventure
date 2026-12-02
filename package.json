@@ -3,10 +3,11 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/apply_schema.mjs --if-db && next build",
+    "dev": "node scripts/copy_mediapipe.mjs && next dev",
+    "build": "node scripts/copy_mediapipe.mjs && node scripts/apply_schema.mjs --if-db && next build",
     "start": "next start",
     "lint": "next lint",
+    "postinstall": "node scripts/copy_mediapipe.mjs",
     "db:schema": "node scripts/apply_schema.mjs --env-file=.env.local",
     "db:schema:prod": "node scripts/apply_schema.mjs --env-file=.env.prod.local",
     "env:pull": "npm run env:pull:dev && npm run env:pull:prod",
@@ -14,6 +15,7 @@
     "env:pull:prod": "npx --yes vercel@latest env pull .env.prod.local --environment=production --yes"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
     "@neondatabase/serverless": "^0.10.4",
     "next": "^15.5.29",
     "react": "^19.3.1",

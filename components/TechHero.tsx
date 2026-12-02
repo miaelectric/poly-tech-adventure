@@ -6,7 +6,7 @@ import type { CharacterId } from "@/lib/characters";
 // 시작 화면 배경 연출: 움직이는 물류 컨베이어, 바코드 스캐너 레이저, 자동 분류 로봇 암 (docs/PRD.md S1)
 export default function TechHero({ id, color }: { id: CharacterId; color: string }) {
   return (
-    <div className="relative w-full h-[150px] overflow-hidden" aria-hidden>
+    <div className="relative w-full h-[120px] sm:h-[150px] overflow-hidden" aria-hidden>
       <svg viewBox="0 0 320 150" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMax meet">
         {/* 로봇 암 실루엣 */}
         <g className="hero-arm" style={{ transformOrigin: "40px 118px" }}>
@@ -51,7 +51,7 @@ export default function TechHero({ id, color }: { id: CharacterId; color: string
 
       {/* 선택 캐릭터: 중앙 AGV 패드 위 */}
       <div className="absolute left-1/2 bottom-[18px] -translate-x-1/2 flex flex-col items-center">
-        <CharacterAvatar id={id} size={92} bob />
+        <CharacterAvatar id={id} size={80} bob />
         <div className="w-24 h-3 -mt-1 rounded-md bg-slate-700 border border-slate-500" style={{ boxShadow: `0 0 14px ${color}` }}>
           <div className="h-[3px] mt-[7px] mx-2 rounded" style={{ background: color }} />
         </div>

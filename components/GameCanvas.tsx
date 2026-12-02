@@ -5,22 +5,44 @@ import { CHARACTERS, getCharacter, type CharacterId } from "@/lib/characters";
 import { avatarDataUrl } from "@/lib/avatars";
 import { useGameEngine, VIEW_H, VIEW_W, type Action } from "@/hooks/useGameEngine";
 import { renderFrame, type RenderCtx } from "@/components/game/renderer";
+import HandCam, { useHandEvents } from "@/components/HandCam";
 
 interface Props {
   character: CharacterId;
   onGameOver: (score: number) => void;
   onUnlock: (id: CharacterId) => void;
+  /** 손동작(카메라) 조작 */
+  handMode?: boolean;
 }
 
 // 조작: TURN = A / ← / Space, CLIMB = D / → / Enter (docs/PRD.md S2)
 const TURN_KEYS = new Set(["a", "A", "ArrowLeft", " "]);
 const CLIMB_KEYS = new Set(["d", "D", "ArrowRight", "Enter"]);
 
-export default function GameCanvas({ character, onGameOver, onUnlock }: Props) {
+export default function GameCanvas({ character, onGameOver, onUnlock, handMode = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { stateRef, press, tick, quiz, answerQuiz, paused, pause, resume } = useGameEngine({
-    charId: character, onGameOver, onUnlock,
+    charId: character, onGameOver, onUnlock, handMode,
   });
+
+  // 손동작: 주먹 + 엄지 👈/👉 = 그 방향 발판으로 이동, 퀴즈는 손가락 1·2·3개, 👎 = 일시정지/재개
+  useHandEvents((e) => {
+    const s = stateRef.current;
+    if (e.type === "count") {
+      if (s.quiz && e.count >= 1 && e.count <= 3) answerQuiz(e.count - 1);
+      return;
+    }
+    if (e.gesture === "THUMB_DOWN") {
+      if (s.paused) resume(); else pause();
+      return;
+    }
+    if (s.paused) {
+      if (e.gesture === "THUMB_LEFT" || e.gesture === "THUMB_RIGHT" || e.gesture === "THUMB_UP") resume();
+      return;
+    }
+    if (e.gesture === "THUMB_LEFT") press("left");
+    else if (e.gesture === "THUMB_RIGHT") press("right");
+  }, handMode);
   const spec = getCharacter(character);
 
   useEffect(() => {
@@ -101,8 +123,16 @@ export default function GameCanvas({ character, onGameOver, onUnlock }: Props) {
         aria-label="스마트 물류 컨베이어 게임 화면"
       />
 
+      {/* 손동작 카메라 미리보기 */}
+      {handMode && (
+        <div className="absolute right-3 z-10 pointer-events-none" style={{ bottom: "calc(env(safe-area-inset-bottom) + 112px)" }}>
+          <HandCam className="w-[104px] h-[78px] rounded-xl border-2 border-cyan-400/70 shadow-neon-cyan" color={spec.themeColor} />
+          <p className="mt-0.5 text-center text-[9px] text-cyan-200/80 bg-slate-950/70 rounded">✊+👈/👉 이동 · 👎 정지</p>
+        </div>
+      )}
+
       {/* 하단 컨트롤러 */}
-      <div className="absolute bottom-4 left-0 right-0 mx-auto flex items-end justify-between gap-3 px-4" style={{ maxWidth: VIEW_W }}>
+      <div className="absolute left-0 right-0 mx-auto flex items-end justify-between gap-3 px-4" style={{ maxWidth: VIEW_W, bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}>
         <button
           onPointerDown={onPad("turn")}
           aria-label="방향 전환 (TURN)"
@@ -165,7 +195,7 @@ export default function GameCanvas({ character, onGameOver, onUnlock }: Props) {
             </div>
             <p className="text-center text-sm mt-4 h-5">
               {quiz.picked === null ? (
-                <span className="text-slate-400">숫자키 1~3으로도 고를 수 있어요</span>
+                <span className="text-slate-400">{handMode ? "손가락 1·2·3개 또는 숫자키 1~3" : "숫자키 1~3으로도 고를 수 있어요"}</span>
               ) : quiz.picked === quiz.q.answer ? (
                 <span className="text-emerald-400">ACCESS GRANTED · 에너지 충전 완료 ⚡</span>
               ) : quiz.exempt ? (
@@ -188,7 +218,7 @@ export default function GameCanvas({ character, onGameOver, onUnlock }: Props) {
           >
             ▶ 재가동
           </button>
-          <p className="text-slate-400 text-xs">아무 조작 키나 눌러도 다시 시작해요</p>
+          <p className="text-slate-400 text-xs">{handMode ? "👍 또는 아무 조작 키나 누르면 다시 시작해요" : "아무 조작 키나 눌러도 다시 시작해요"}</p>
         </div>
       )}
     </div>

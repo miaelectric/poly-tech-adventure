@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import Leaderboard, { API_TIMEOUT_MS, type ScoreRow } from "@/components/Leaderboard";
 import CharacterAvatar from "@/components/CharacterAvatar";
 import TechHero from "@/components/TechHero";
+import HandCam, { useHandEvents, useHandStatus } from "@/components/HandCam";
+import { hand } from "@/lib/hand/tracker";
 import {
   CHARACTERS, DEFAULT_CHARACTER, getCharacter, isCharacterId, isUnlocked, type CharacterId,
 } from "@/lib/characters";
@@ -49,9 +51,9 @@ function requestGame(): Promise<string | null> {
 /** 테크 패널 프레임 */
 function Shell({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <main className="w-screen h-[100dvh] overflow-y-auto flex justify-center items-start sm:items-center p-2 sm:p-4">
+    <main className="w-full h-[100dvh] overflow-y-auto overscroll-contain flex justify-center items-start sm:items-center p-2 sm:p-4">
       <div
-        className={`relative w-full max-w-[430px] min-h-full sm:min-h-[800px] bg-slate-950/85 backdrop-blur-md rounded-[28px] border border-cyan-500/40 shadow-[0_0_40px_rgba(6,182,212,0.18)] overflow-hidden flex flex-col ${className}`}
+        className={`relative w-full max-w-[430px] min-h-full sm:min-h-[800px] bg-slate-950/85 backdrop-blur-md rounded-[28px] border border-cyan-500/40 shadow-[0_0_40px_rgba(6,182,212,0.18)] overflow-clip flex flex-col ${className}`}
       >
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
         {children}
@@ -80,6 +82,8 @@ export default function Home() {
   const [toast, setToast] = useState("");
   const [jiggle, setJiggle] = useState<CharacterId | null>(null);
   const [inputFlash, setInputFlash] = useState(false);
+  const [handOn, setHandOn] = useState(false);
+  const handStatus = useHandStatus();
   const gameIdRef = useRef<Promise<string | null>>(Promise.resolve(null));
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -108,6 +112,7 @@ export default function Home() {
     if (nick) setNickname(nick);
     const ch = getItem(KEYS.character);
     if (isCharacterId(ch) && isUnlocked(getCharacter(ch), b, dev)) setSelected(ch);
+    if (getItem(KEYS.hand) === "1") { setHandOn(true); void hand.start(); }
     refreshTop();
   }, [refreshTop]);
 
@@ -153,6 +158,14 @@ export default function Home() {
     setMutedState(next);
     if (!next) sfx.click();
     showToast(next ? "효과음 OFF 🔇" : "효과음 ON 🔊");
+  };
+
+  const toggleHand = () => {
+    const next = !handOn;
+    setHandOn(next);
+    setItem(KEYS.hand, next ? "1" : "0");
+    if (next) void hand.start(); else hand.stop();
+    sfx.click();
   };
 
   const toggleDevAll = () => {
@@ -211,12 +224,19 @@ export default function Home() {
   const handleRetry = () => { sfx.click(); refreshTop(); startGame(); };
   const handleCharSelect = () => { sfx.click(); refreshTop(); setScreen("start"); };
 
+  // 손동작: 시작 화면 👍 = 시스템 가동, 결과 화면 👍 = 재가동
+  useHandEvents((e) => {
+    if (e.type !== "gesture" || e.gesture !== "THUMB_UP") return;
+    if (screen === "start" && !showSettings) handleStart();
+    else if (screen === "gameover" && saveState !== "saving") handleRetry();
+  }, handOn && screen !== "game");
+
   // ---------- S2. 인게임 ----------
   if (screen === "game") {
     return (
-      <main className="flex items-center justify-center w-screen h-[100dvh]">
+      <main className="flex items-center justify-center w-full h-[100dvh]">
         <div className="relative w-full h-full overflow-hidden sm:rounded-[28px] sm:border sm:border-cyan-500/40 sm:my-4 sm:h-[calc(100dvh-2rem)]" style={{ maxWidth: 430 }}>
-          <GameCanvas key={gameKey} character={selected} onGameOver={handleGameOver} onUnlock={handleUnlock} />
+          <GameCanvas key={gameKey} character={selected} onGameOver={handleGameOver} onUnlock={handleUnlock} handMode={handOn && handStatus === "ready"} />
         </div>
       </main>
     );
@@ -283,10 +303,10 @@ export default function Home() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 mt-3">
+        <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-3 grid grid-cols-2 gap-2.5 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 4px)" }}>
           <button onClick={handleRetry}
             className="btn-3d py-3 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 text-white text-lg shadow-start-btn border border-cyan-200/50">
-            ⟳ 재가동 <span className="font-orbitron text-xs">RETRY</span>
+            ⟳ 재가동 <span className="font-orbitron text-xs">{handOn ? "👍" : "RETRY"}</span>
           </button>
           <button onClick={handleCharSelect}
             className="btn-3d py-3 rounded-2xl border border-slate-600 bg-slate-800 text-slate-100 text-lg hover:border-cyan-400/60">
@@ -322,7 +342,7 @@ export default function Home() {
 
       <header className="relative z-10 text-center">
         <TechHero id={selected} color={spec.themeColor} />
-        <h1 className="neon-title text-[38px] leading-none mt-1 tracking-wide">폴리의 테크 모험</h1>
+        <h1 className="neon-title text-[32px] sm:text-[38px] leading-none mt-1 tracking-wide">폴리의 테크 모험</h1>
         <p className="font-orbitron text-[10px] tracking-[0.35em] text-cyan-400/80 mt-1.5">POLY&apos;S TECH ADVENTURE</p>
       </header>
 
@@ -412,6 +432,34 @@ export default function Home() {
           </div>
         </div>
 
+        {/* 손동작(카메라) 조작 */}
+        <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-slate-200">✋ 손동작 조작 <span className="text-[10px] text-slate-500">(카메라)</span></span>
+            <button onClick={toggleHand} aria-label="손동작 조작 켜기/끄기" aria-pressed={handOn}
+              className={`w-12 h-6 rounded-full relative transition ${handOn ? "bg-cyan-500" : "bg-slate-700"}`}>
+              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${handOn ? "left-6" : "left-0.5"}`} />
+            </button>
+          </div>
+          {handOn && (
+            <div className="mt-2 flex gap-3 items-center">
+              {handStatus === "error" ? (
+                <div className="w-[112px] h-[84px] shrink-0 rounded-xl border border-rose-500/60 bg-slate-950 flex flex-col items-center justify-center gap-1 p-1">
+                  <p className="text-[10px] text-rose-300 text-center leading-tight">{hand.error}</p>
+                  <button onClick={() => void hand.start()} className="px-2 py-0.5 rounded-full border border-cyan-400/60 text-cyan-200 text-[10px]">다시 시도</button>
+                </div>
+              ) : (
+                <HandCam className="w-[112px] h-[84px] shrink-0 rounded-xl border border-cyan-500/60" color={spec.themeColor} />
+              )}
+              <ul className="text-[11px] text-slate-300 space-y-0.5 leading-snug">
+                <li>✊ 주먹 + 엄지 <b className="text-cyan-300">👈 / 👉</b> = 그 방향 발판으로</li>
+                <li>퀴즈: 손가락 <b className="text-amber-300">1·2·3개</b> = 1·2·3번</li>
+                <li><b className="text-emerald-300">👍</b> = 게임 시작 · 👎 = 일시정지</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
         {/* 조작 안내 */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-xl border border-cyan-500/40 bg-slate-900/70 px-3 py-2">
@@ -427,7 +475,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="relative z-10 pt-4 pb-1 mt-auto">
+      <footer className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-3 mt-auto bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 4px)" }}>
         <button type="button" onClick={handleStart}
           className="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-b from-cyan-400 via-sky-500 to-blue-600 border border-cyan-200/60 shadow-start-btn text-white text-2xl tracking-wider flex items-center justify-center gap-2">
           <span>시스템 가동</span>
