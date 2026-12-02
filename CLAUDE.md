@@ -61,7 +61,7 @@ scripts/
 public/models/hand_landmarker.task   손 인식 모델 (7.8MB, 커밋되어 있음)
 public/mediapipe/        WASM 복사본 (자동 생성, 커밋 안 함)
 docs/PRD.md, docs/TRD.md
-code.html, screen.png    이전 디자인 시안 (앱에서 사용하지 않음)
+docs/design/             이전 디자인 시안 code.html, screen.png (앱에서 사용하지 않음)
 camera/                  원본 파이썬 손동작 인식기 (로컬 참고용, .gitignore에 포함되어 커밋 안 함)
 ```
 
