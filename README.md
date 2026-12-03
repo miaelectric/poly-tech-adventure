@@ -32,9 +32,9 @@ env 파일은 비밀 정보라서 커밋하지 않아요.
 
 ## 랜딩 페이지
 
-게임 소개 페이지는 `/landing`에 있어요(로컬: http://localhost:3000/landing). 플레이 방법, 조작, 캐릭터, 구역, 퀴즈 맛보기, 실시간 TOP 5를 보여 주고 START 버튼으로 게임(`/`)에 들어가요.
+첫 화면(`/`)이 게임 소개 페이지예요. 플레이 방법, 조작, 캐릭터, 구역, 퀴즈 맛보기, 실시간 TOP 5를 보여 주고, START 버튼을 누르면 게임(`/play`, 로컬: http://localhost:3000/play)으로 들어가요. 예전 주소 `/landing`은 `/`로 이동해요.
 
-서버 없이 열 수 있는 HTML 파일이 필요하면 `npm run dev`를 켠 채로 `npm run landing:html`을 실행하세요. 저장소 루트에 `landing.html`이 만들어지고, START 버튼은 배포된 게임(https://poly-tech-adventure.vercel.app/)으로 연결돼요.
+서버 없이 열 수 있는 HTML 파일이 필요하면 `npm run dev`를 켠 채로 `npm run landing:html`을 실행하세요. 저장소 루트에 `landing.html`이 만들어지고, START 버튼은 배포된 게임(https://poly-tech-adventure.vercel.app/play)으로 연결돼요.
 
 ## 조작 방법
 

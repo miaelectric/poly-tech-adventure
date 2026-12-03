@@ -79,7 +79,7 @@ export interface CharacterSpec {
 - **배경 레이어:** 패럴랙스(Parallax) 스크롤을 적용하여 층수가 올라갈수록 1층 입출고장 → 자동화 분류 라인 → 고공 AGV 허브 → 중앙 AI 관제탑 순으로 배경 톤과 구조물이 변화하도록 구현.
 - **캐릭터 그래픽:** 초기 MVP 단계에서는 각 캐릭터의 특징(로봇 바이저, 여교수/남교수 헤어스타일·안경·정장·소품)이 뚜렷하게 구분되는 고해상도 2D SVG 또는 픽셀/벡터 스프라이트로 컴포넌트화(`components/CharacterAvatar.tsx`)하여 렌더링.
 
-- **랜딩 페이지 (`/landing`):** `app/landing/page.tsx`(서버 컴포넌트)와 `components/landing/QuizDemo.tsx`, `TopRunners.tsx`. 캐릭터 데이터는 `lib/characters.ts`, TOP 5는 `GET /api/scores` 응답의 앞 5개를 쓴다. CTA는 모두 게임(`/`)으로 연결한다.
+- **랜딩 페이지 (`/`):** `app/page.tsx`(서버 컴포넌트)와 `components/landing/QuizDemo.tsx`, `TopRunners.tsx`. 캐릭터 데이터는 `lib/characters.ts`, TOP 5는 `GET /api/scores` 응답의 앞 5개를 쓴다. CTA는 모두 게임(`/play`, `app/play/page.tsx`)으로 연결한다. 예전 주소 `/landing`은 `next.config.ts`에서 `/`로 308 리다이렉트한다.
 
 ## 5. 랭킹 DB · API 명세
 
