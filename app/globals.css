@@ -94,3 +94,21 @@ body {
     background: #0B1120; color: #67E8F9; font-size: 20px; text-align: center;
   }
 }
+
+/* ---- 랜딩 페이지 (/landing) ---- */
+.landing-pad-led { opacity: 0.25; }
+.landing-pad .landing-pad-led { animation: landingPad 2.45s ease-in-out infinite; }
+@keyframes landingPad {
+  0%, 100% { opacity: 0.25; }
+  15% { opacity: 1; filter: drop-shadow(0 0 4px #22D3EE); }
+  40% { opacity: 0.25; }
+}
+.landing-energy { width: 72%; animation: landingEnergy 4s ease-in-out infinite; }
+@keyframes landingEnergy {
+  0%, 100% { width: 72%; }
+  50% { width: 38%; }
+  55% { width: 90%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-pad .landing-pad-led, .landing-energy { animation: none; }
+}

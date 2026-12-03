@@ -30,6 +30,12 @@ npm run dev
 권한이 없다면 `.env.example`을 `.env.local`로 복사하고, 직접 만든 Neon Postgres 주소를 `DATABASE_URL`에 넣은 뒤 `npm run db:schema`를 실행하세요.
 env 파일은 비밀 정보라서 커밋하지 않아요.
 
+## 랜딩 페이지
+
+게임 소개 페이지는 `/landing`에 있어요(로컬: http://localhost:3000/landing). 플레이 방법, 조작, 캐릭터, 구역, 퀴즈 맛보기, 실시간 TOP 5를 보여 주고 START 버튼으로 게임(`/`)에 들어가요.
+
+서버 없이 열 수 있는 HTML 파일이 필요하면 `npm run dev`를 켠 채로 `npm run landing:html`을 실행하세요. 저장소 루트에 `landing.html`이 만들어지고, START 버튼은 배포된 게임(https://poly-tech-adventure.vercel.app/)으로 연결돼요.
+
 ## 조작 방법
 
 | 동작 | 키보드 | 터치 | 손동작(카메라) |

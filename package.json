@@ -12,7 +12,8 @@
     "db:schema:prod": "node scripts/apply_schema.mjs --env-file=.env.prod.local",
     "env:pull": "npm run env:pull:dev && npm run env:pull:prod",
     "env:pull:dev": "npx --yes vercel@latest env pull .env.local --environment=development --yes",
-    "env:pull:prod": "npx --yes vercel@latest env pull .env.prod.local --environment=production --yes"
+    "env:pull:prod": "npx --yes vercel@latest env pull .env.prod.local --environment=production --yes",
+    "landing:html": "node scripts/export_landing.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

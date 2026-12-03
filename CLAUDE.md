@@ -14,6 +14,7 @@
   - 키보드: `A`/`←`/`Space` = TURN, `D`/`→`/`Enter` = CLIMB, `Esc`/`P` = 일시정지, 퀴즈는 `1`~`3`
   - 터치: 화면 하단 버튼
   - **손동작(카메라):** 주먹 쥐고 엄지 👈/👉 = 그 방향 발판으로, 👍 = 시작/재가동, 👎 = 일시정지, 퀴즈는 손가락 1·2·3개
+- **랜딩 페이지:** `/landing` — 게임 소개(플레이 방법·조작·캐릭터·구역·퀴즈 맛보기·실시간 TOP 5)와 `/`로 가는 START 버튼. 게임 자체는 그대로 `/`에 있다.
 - **화면 흐름:** S1 시작 → S2 인게임(+ S3 보안 퀴즈 게이트) → S4 결과·명예의 전당 TOP 20. 세 화면 모두 [app/page.tsx](app/page.tsx) 한 페이지 안에서 `screen` 상태로 전환한다.
 
 ## 2. 명령어
@@ -25,6 +26,7 @@
 | `npm run build` | WASM 복사 → (DATABASE_URL이 있으면) DB 스키마 적용 → `next build` |
 | `npm run lint` / `npx tsc --noEmit` | 린트 / 타입 검사. 테스트 프레임워크는 없다 |
 | `npm run env:pull` | Vercel에서 `.env.local`(개발 DB)과 `.env.prod.local`(운영 DB)을 받는다. `vercel login`과 `vercel link`가 먼저 필요하다 |
+| `npm run landing:html` | `npm run dev`가 켜진 상태에서 `/landing`을 파일 하나짜리 `landing.html`(저장소 루트)로 내보낸다. START 링크는 배포 주소(`LANDING_PLAY`로 변경 가능) |
 | `npm run db:schema` / `db:schema:prod` | `db/schema.sql`을 개발 DB / 운영 DB에 적용한다. 여러 번 실행해도 안전하다 |
 
 - **Node.js 22 이상**이 필요하다. `scripts/apply_schema.mjs`가 전역 `WebSocket`을 쓰기 때문이다.
@@ -36,6 +38,7 @@
 ```
 app/
   page.tsx               S1 시작 / S2 게임 / S4 결과 화면, 손동작 스위치, 점수 전송
+  landing/page.tsx       랜딩 페이지 (서버 컴포넌트, 자체 스크롤 컨테이너)
   layout.tsx, globals.css
   api/games/route.ts     POST: 게임 시작 시 game_id 발급
   api/scores/route.ts    GET: TOP 20 / POST: 점수 등록 (검증 → lib/score_store.js)
@@ -44,6 +47,8 @@ components/
   game/renderer.ts       Canvas 렌더링: 배경 4구역, 발판, 캐릭터, HUD, 박정용 경로 가이드
   HandCam.tsx            카메라 미리보기 + 손 뼈대, useHandStatus / useHandEvents 훅
   CharacterAvatar.tsx, TechHero.tsx, Leaderboard.tsx
+  landing/QuizDemo.tsx   랜딩용 퀴즈 맛보기 (샘플 3문제, 실제 풀은 lib/quiz.ts)
+  landing/TopRunners.tsx 랜딩용 TOP 5 (GET /api/scores 재사용)
 hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 6가지 캐릭터 스킬
 lib/
   characters.ts          캐릭터 6종 + 스킬 수치 SKILL (클라이언트·서버 공용)
@@ -58,10 +63,12 @@ db/schema.sql            poly_tech_games, poly_tech_scores
 scripts/
   apply_schema.mjs       스키마 적용
   copy_mediapipe.mjs     node_modules → public/mediapipe/wasm 복사
+  export_landing.mjs     /landing → landing.html (CSS 인라인, Next 스크립트 제거, 퀴즈·TOP 5는 바닐라 JS)
+landing.html             내보낸 단독 랜딩 페이지 (자동 생성. 랜딩을 고치면 다시 만든다)
 public/models/hand_landmarker.task   손 인식 모델 (7.8MB, 커밋되어 있음)
 public/mediapipe/        WASM 복사본 (자동 생성, 커밋 안 함)
 docs/PRD.md, docs/TRD.md
-code.html, screen.png    이전 디자인 시안 (앱에서 사용하지 않음)
+docs/design/             이전 디자인 시안 code.html, screen.png (앱에서 사용하지 않음)
 camera/                  원본 파이썬 손동작 인식기 (로컬 참고용, .gitignore에 포함되어 커밋 안 함)
 ```
 
@@ -97,6 +104,9 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 휴대폰 기준 폭 430px 이하의 카드형 레이아웃이다.
 - 시작 화면의 START 버튼과 결과 화면의 버튼은 `sticky bottom-0`으로 화면 아래에 고정되어 있다. 이 sticky가 동작하도록 카드에는 `overflow-hidden`이 아니라 `overflow-clip`을 쓴다.
 - 하단 요소에는 `env(safe-area-inset-bottom)` 여백을 준다.
+- `globals.css`가 `html, body`에 `overflow: hidden`을 걸어 두었으므로, 스크롤이 필요한 페이지(`/landing`)는 `<main className="h-[100dvh] overflow-y-auto">` 안에서 스크롤한다. 랜딩은 가로 화면 안내(`.rotate-hint`)를 숨긴다.
+- `landing.html`의 퀴즈·TOP 5는 React 대신 `export_landing.mjs` 안의 바닐라 스크립트가 그린다. `QuizDemo.tsx`·`TopRunners.tsx`(루트 `id="quiz-demo"`/`"top-runners"`)를 바꾸면 그 스크립트도 맞춘다. 파일로 열면(`file:`) TOP 5 대신 게임 링크를 보여 준다(API에 CORS가 없음).
+- 랜딩의 캐릭터·스킬 문구는 `lib/characters.ts`에서 읽는다. 구역 이름(`ZONES`)과 퀴즈 샘플은 랜딩 파일에 따로 적혀 있으니 `renderer.ts`·`quiz.ts`를 바꾸면 같이 맞춘다.
 - 색상 토큰은 `tailwind.config.ts`에 있다(배경 `#0B1120`, 시안 `#06B6D4`, 블루 `#3B82F6`, 앰버 `#F59E0B`). 숫자와 영문은 Orbitron, 한글은 Do Hyeon 글꼴을 쓴다.
 
 ## 5. 문서와 코드가 다른 곳 (알고 있는 것)
@@ -105,5 +115,6 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 퀴즈 오답 패널티는 에너지 −25%이고, 에너지가 0.12 아래로는 내려가지 않는다. 구병모는 패널티를 면제받는다.
 
 ## 6. 변경 이력
+- **2026-12-02** 랜딩 페이지 `/landing`을 추가했다(`app/landing/page.tsx`, `components/landing/*`, `globals.css`의 `landing-*` 애니메이션). 단독 HTML 내보내기(`npm run landing:html` → `landing.html`)를 추가했다.
 - **2026-12-02** 손동작(카메라) 조작을 추가했다(`lib/hand/*`, `components/HandCam.tsx`, 엔진 `left`/`right` 액션, TRD §6). 휴대폰에서 START 버튼이 화면 아래로 잘리던 문제를 고쳤다(sticky 하단 버튼, 헤더 축소, safe-area). TRD 마크다운 형식을 정리했다. 이 CLAUDE.md와 README.md를 새로 만들었다.
 - **이전 커밋:** 랭킹 API를 game_id 방식으로 재구성했다(advisory lock). Vercel 함수 리전을 sin1로 설정했다. 스마트 물류 테마와 캐릭터 6종 스킬을 넣었다.
