@@ -355,6 +355,10 @@ export default function Landing() {
         <span className="font-orbitron tracking-widest">v2.0.0 · SMART LOGISTICS ARCADE</span>
         <span className="mx-2">·</span>
         폴리의 테크 모험
+        <span className="mx-2">·</span>
+        <Link href="/privacy" className="underline hover:text-cyan-300">
+          개인정보처리방침
+        </Link>
       </footer>
     </main>
   );

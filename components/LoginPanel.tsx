@@ -84,6 +84,9 @@ export default function LoginPanel({ account }: { account: Account | null }) {
           </button>
         )}
       </div>
+      <a href="/privacy" className="block mt-2 text-right text-[10px] text-slate-500 underline hover:text-cyan-300">
+        개인정보처리방침
+      </a>
     </div>
   );
 }

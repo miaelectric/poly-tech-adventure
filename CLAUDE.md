@@ -39,6 +39,7 @@
 ```
 app/
   page.tsx               / 랜딩 페이지 (서버 컴포넌트, 자체 스크롤 컨테이너, START → /play)
+  privacy/page.tsx       /privacy 개인정보처리방침 (구글 OAuth 앱 게시에 필요. 저장 항목이 바뀌면 같이 고친다)
   play/page.tsx          /play 게임: S1 시작 / S2 게임 / S4 결과 화면, 손동작 스위치, 점수 전송
   layout.tsx, globals.css
   api/games/route.ts     POST: 게임 시작 시 game_id 발급
@@ -104,6 +105,8 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 처음 로그인할 때 `jwt` 콜백에서 `upsertUser()`로 계정을 만들고 `token.uid`에 `poly_tech_users.id`를 넣는다. 저장소를 못 쓰면 로그인은 되지만 기록 연결만 빠진다(`linked: false`).
 - 계정 최고 기록(`best_score`)은 **서버가 검증해 등록한 기록으로만** 올라간다. 화면은 로그인 시 `max(이 기기 기록, 계정 기록)`으로 해금을 맞춘다. 이 기기 기록을 서버로 올리지는 않는다(검증 안 된 값이라서).
 - 운영 환경 변수: `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://poly-tech-adventure.vercel.app`(없으면 Vercel 배포별 주소가 쓰여 OAuth 리디렉션 URI가 안 맞는다), `GOOGLE_CLIENT_ID/SECRET`, `KAKAO_CLIENT_ID`(+`KAKAO_CLIENT_SECRET`). Vercel 미리보기 주소에서는 리디렉션 URI가 달라 로그인이 안 된다.
+- 구글 OAuth는 게임 전용 Google Cloud 프로젝트 `poly-tech-adventure`(앱 이름 '폴리의 테크 모험', 외부)를 쓴다. 게시(프로덕션)에는 브랜딩의 홈페이지(`/`)·개인정보처리방침(`/privacy`) 링크가 필요하다. 카카오는 카카오 디벨로퍼스 앱 '폴리의 테크 모험'(ID 1677101), 닉네임 선택 동의, 클라이언트 시크릿 사용.
+- `/privacy`는 로그인·랭킹·쿠키·카메라 처리 내용을 적은 공개 페이지다. 저장하는 항목(`db/schema.sql`, `lib/auth.ts`의 요청 권한)을 바꾸면 이 페이지도 같이 고친다.
 - 로컬 확인 방법: 가짜 키로 `POST /api/auth/signin/<provider>`의 302 주소(client_id, scope, redirect_uri)를 본다. 실제 로그인은 진짜 키가 필요하다.
 
 ### 손동작 조작 (TRD §6)
@@ -131,6 +134,7 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 
 ## 6. 변경 이력
 - **2026-12-02** 랜딩 페이지 `/landing`을 추가했다(`app/landing/page.tsx`, `components/landing/*`, `globals.css`의 `landing-*` 애니메이션). 단독 HTML 내보내기(`npm run landing:html` → `landing.html`)를 추가했다.
+- **2026-12-03** 개인정보처리방침 `/privacy`를 추가하고 랜딩 푸터와 로그인 카드에 링크했다. 구글 OAuth를 게임 전용 프로젝트로 옮겼다.
 - **2026-12-03** 구글·카카오 로그인(선택)을 추가했다(next-auth v4, `poly_tech_users`, `poly_tech_scores.user_id`, `/api/me`, `LoginPanel`).
 - **2026-12-03** 랜딩을 첫 화면(`/`)으로 옮기고 게임을 `/play`로 옮겼다. `/landing` → `/` 영구 리다이렉트(`next.config.ts`).
 - **2026-12-02** 손동작(카메라) 조작을 추가했다(`lib/hand/*`, `components/HandCam.tsx`, 엔진 `left`/`right` 액션, TRD §6). 휴대폰에서 START 버튼이 화면 아래로 잘리던 문제를 고쳤다(sticky 하단 버튼, 헤더 축소, safe-area). TRD 마크다운 형식을 정리했다. 이 CLAUDE.md와 README.md를 새로 만들었다.

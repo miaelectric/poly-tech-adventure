@@ -168,4 +168,5 @@ LIMIT 20;
   2. 콜백에서 `upsertUser()` → `token.uid = poly_tech_users.id`.
   3. `GET /api/me` → `{ providers, user: { name, image, provider, linked } | null, best_score }`. 화면은 `best_score`가 이 기기 기록보다 높으면 localStorage `poly_tech_best_score`를 올리고(해금 반영), 닉네임이 비어 있으면 계정 이름(최대 10자, 닉네임 규칙 통과 시)으로 채운다.
   4. `POST /api/scores`는 세션이 있으면 같은 트랜잭션에서 `user_id`를 저장하고 `best_score = GREATEST(best_score, score)`로 갱신한다. 계정 최고 기록은 서버 검증을 통과한 기록으로만 오른다.
+- **개인정보처리방침:** `/privacy`(`app/privacy/page.tsx`). 처리 항목·목적·쿠키·보관·위탁(Vercel, Neon, Google, Kakao)·연락처를 적는다. 구글 OAuth 게시 시 브랜딩의 개인정보처리방침 링크로 쓴다.
 - **환경 변수:** `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`(카카오 Client Secret을 켰을 때만). 키가 없는 제공자는 꺼진다.
