@@ -43,6 +43,7 @@ env 파일은 비밀 정보라서 커밋하지 않아요.
 키를 넣은 제공자만 로그인 버튼이 나와요. `.env.example`에서 `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`(·`KAKAO_CLIENT_SECRET`)를 보고 `.env.local`(로컬)과 Vercel 환경 변수(운영)에 넣으세요. 키는 커밋하지 마세요.
 
 - 구글 리디렉션 URI: `https://poly-tech-adventure.vercel.app/api/auth/callback/google` (로컬은 `http://localhost:3000/api/auth/callback/google`)
+- 개인정보처리방침은 `/privacy`에 있어요. 구글 앱을 게시할 때 이 링크와 홈페이지(`/`)가 필요해요.
 - 카카오 Redirect URI: `https://poly-tech-adventure.vercel.app/api/auth/callback/kakao` (로컬은 `http://localhost:3000/api/auth/callback/kakao`), 동의항목은 '닉네임'만 켜면 돼요.
 
 ## 조작 방법
