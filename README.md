@@ -36,6 +36,15 @@ env 파일은 비밀 정보라서 커밋하지 않아요.
 
 서버 없이 열 수 있는 HTML 파일이 필요하면 `npm run dev`를 켠 채로 `npm run landing:html`을 실행하세요. 저장소 루트에 `landing.html`이 만들어지고, START 버튼은 배포된 게임(https://poly-tech-adventure.vercel.app/play)으로 연결돼요.
 
+## 구글·카카오 로그인 (선택)
+
+로그인하지 않아도 지금처럼 플레이할 수 있어요. 로그인하면 랭킹 기록이 계정에 연결되고, 최고 기록과 캐릭터 해금이 계정에 저장돼서 다른 기기에서도 이어져요.
+
+키를 넣은 제공자만 로그인 버튼이 나와요. `.env.example`에서 `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`(·`KAKAO_CLIENT_SECRET`)를 보고 `.env.local`(로컬)과 Vercel 환경 변수(운영)에 넣으세요. 키는 커밋하지 마세요.
+
+- 구글 리디렉션 URI: `https://poly-tech-adventure.vercel.app/api/auth/callback/google` (로컬은 `http://localhost:3000/api/auth/callback/google`)
+- 카카오 Redirect URI: `https://poly-tech-adventure.vercel.app/api/auth/callback/kakao` (로컬은 `http://localhost:3000/api/auth/callback/kakao`), 동의항목은 '닉네임'만 켜면 돼요.
+
 ## 조작 방법
 
 | 동작 | 키보드 | 터치 | 손동작(카메라) |

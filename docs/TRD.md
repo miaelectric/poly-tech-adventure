@@ -157,3 +157,15 @@ LIMIT 20;
 
 - **난이도 보정:** 제스처 입력은 키보드보다 느려서, 손동작 모드에서는 에너지 감소에 `HAND_DECAY_MUL = 0.6`을 곱한다.
 - **설정 저장:** localStorage `poly_tech_hand_control`에 켜짐 여부를 저장한다. 켜져 있으면 다음 방문 때 카메라를 바로 켠다.
+
+## 7. 구글·카카오 로그인 (선택)
+
+- **라이브러리:** next-auth v4 (`lib/auth.ts`, `app/api/auth/[...nextauth]/route.ts`), JWT 세션. 로그인은 선택이며 게스트 플레이는 그대로다.
+- **요청 권한:** 구글 `openid profile`, 카카오 `profile_nickname`. 이메일·사진은 저장하지 않는다.
+- **테이블 `poly_tech_users`:** `id`, `provider`, `provider_account_id`(둘이 UNIQUE), `display_name`, `best_score`, `created_at`, `last_login_at`. `poly_tech_scores.user_id`가 이 테이블을 참조한다(게스트 기록은 NULL, 계정 삭제 시 SET NULL).
+- **흐름:**
+  1. 시작 화면 `LoginPanel`의 버튼 → `signIn(provider, { callbackUrl: "/play" })`.
+  2. 콜백에서 `upsertUser()` → `token.uid = poly_tech_users.id`.
+  3. `GET /api/me` → `{ providers, user: { name, image, provider, linked } | null, best_score }`. 화면은 `best_score`가 이 기기 기록보다 높으면 localStorage `poly_tech_best_score`를 올리고(해금 반영), 닉네임이 비어 있으면 계정 이름(최대 10자, 닉네임 규칙 통과 시)으로 채운다.
+  4. `POST /api/scores`는 세션이 있으면 같은 트랜잭션에서 `user_id`를 저장하고 `best_score = GREATEST(best_score, score)`로 갱신한다. 계정 최고 기록은 서버 검증을 통과한 기록으로만 오른다.
+- **환경 변수:** `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`(카카오 Client Secret을 켰을 때만). 키가 없는 제공자는 꺼진다.

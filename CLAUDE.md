@@ -15,6 +15,7 @@
   - 터치: 화면 하단 버튼
   - **손동작(카메라):** 주먹 쥐고 엄지 👈/👉 = 그 방향 발판으로, 👍 = 시작/재가동, 👎 = 일시정지, 퀴즈는 손가락 1·2·3개
 - **주소:** `/` = 랜딩 페이지(게임 소개: 플레이 방법·조작·캐릭터·구역·퀴즈 맛보기·실시간 TOP 5), `/play` = 게임. 예전 주소 `/landing`은 `next.config.ts`에서 `/`로 영구 리다이렉트한다.
+- **로그인(선택):** 구글·카카오 (next-auth v4, JWT 세션). 게스트도 그대로 플레이한다. 로그인하면 기록에 `user_id`가 붙고 계정 최고 기록이 저장돼 다른 기기에서도 해금이 이어진다.
 - **화면 흐름:** S1 시작 → S2 인게임(+ S3 보안 퀴즈 게이트) → S4 결과·명예의 전당 TOP 20. 세 화면 모두 [app/play/page.tsx](app/play/page.tsx) 한 페이지 안에서 `screen` 상태로 전환한다.
 
 ## 2. 명령어
@@ -41,16 +42,20 @@ app/
   play/page.tsx          /play 게임: S1 시작 / S2 게임 / S4 결과 화면, 손동작 스위치, 점수 전송
   layout.tsx, globals.css
   api/games/route.ts     POST: 게임 시작 시 game_id 발급
-  api/scores/route.ts    GET: TOP 20 / POST: 점수 등록 (검증 → lib/score_store.js)
+  api/scores/route.ts    GET: TOP 20 / POST: 점수 등록 (검증 → lib/score_store.js, 로그인 시 user_id 연결)
+  api/auth/[...nextauth]/route.ts  next-auth 콜백 (/api/auth/callback/google, /kakao)
+  api/me/route.ts        GET: 켜진 로그인 제공자 + 로그인 사용자 + 계정 최고 기록
 components/
   GameCanvas.tsx         게임 루프(rAF), 키보드·터치·손동작 입력, 퀴즈·일시정지 창
   game/renderer.ts       Canvas 렌더링: 배경 4구역, 발판, 캐릭터, HUD, 박정용 경로 가이드
   HandCam.tsx            카메라 미리보기 + 손 뼈대, useHandStatus / useHandEvents 훅
   CharacterAvatar.tsx, TechHero.tsx, Leaderboard.tsx
+  LoginPanel.tsx         시작 화면 로그인 카드 (구글·카카오 버튼 / 계정 표시·로그아웃)
   landing/QuizDemo.tsx   랜딩용 퀴즈 맛보기 (샘플 3문제, 실제 풀은 lib/quiz.ts)
   landing/TopRunners.tsx 랜딩용 TOP 5 (GET /api/scores 재사용)
 hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 6가지 캐릭터 스킬
 lib/
+  auth.ts                next-auth 설정(authOptions), currentUser(), enabledProviders()
   characters.ts          캐릭터 6종 + 스킬 수치 SKILL (클라이언트·서버 공용)
   game_rules.js          닉네임·점수·game_id 검증, 최소 플레이 시간 (화면과 API가 같이 씀)
   score_store.js         DB 접근은 이 파일에서만 한다 (Neon / 개발용 메모리)
@@ -59,7 +64,8 @@ lib/
   sound.ts, avatars.ts
   hand/classifier.ts     손 랜드마크 → 제스처·손가락 개수 (camera/의 gesture_classifier.py 이식)
   hand/tracker.ts        웹캠 + HandLandmarker 싱글턴, gesture/count 이벤트
-db/schema.sql            poly_tech_games, poly_tech_scores
+db/schema.sql            poly_tech_games, poly_tech_scores(+user_id), poly_tech_users
+types/next-auth.d.ts     세션에 user.id / user.provider 타입 추가
 scripts/
   apply_schema.mjs       스키마 적용
   copy_mediapipe.mjs     node_modules → public/mediapipe/wasm 복사
@@ -91,6 +97,15 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 검증 규칙을 바꿀 때는 `lib/game_rules.js` 한 곳만 고친다(화면과 API가 같이 씀).
 - 모든 API 응답에 `Cache-Control: no-store`를 붙인다. 운영 환경에서 DB가 없으면 503을 돌려준다.
 
+### 로그인 (TRD §7)
+- next-auth **v4**(안정판)를 쓴다. v5는 아직 beta라 쓰지 않았다. 세션은 JWT라 세션 테이블이 없다.
+- 키가 있는 제공자만 켜진다(`enabledProviders()`). 키가 하나도 없으면 로그인 카드가 숨겨지고 게스트 전용으로 동작한다.
+- 구글은 `openid profile`, 카카오는 `profile_nickname`만 요청한다. 이메일·프로필 사진은 DB에 저장하지 않는다(`display_name`만).
+- 처음 로그인할 때 `jwt` 콜백에서 `upsertUser()`로 계정을 만들고 `token.uid`에 `poly_tech_users.id`를 넣는다. 저장소를 못 쓰면 로그인은 되지만 기록 연결만 빠진다(`linked: false`).
+- 계정 최고 기록(`best_score`)은 **서버가 검증해 등록한 기록으로만** 올라간다. 화면은 로그인 시 `max(이 기기 기록, 계정 기록)`으로 해금을 맞춘다. 이 기기 기록을 서버로 올리지는 않는다(검증 안 된 값이라서).
+- 운영 환경 변수: `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://poly-tech-adventure.vercel.app`(없으면 Vercel 배포별 주소가 쓰여 OAuth 리디렉션 URI가 안 맞는다), `GOOGLE_CLIENT_ID/SECRET`, `KAKAO_CLIENT_ID`(+`KAKAO_CLIENT_SECRET`). Vercel 미리보기 주소에서는 리디렉션 URI가 달라 로그인이 안 된다.
+- 로컬 확인 방법: 가짜 키로 `POST /api/auth/signin/<provider>`의 302 주소(client_id, scope, redirect_uri)를 본다. 실제 로그인은 진짜 키가 필요하다.
+
 ### 손동작 조작 (TRD §6)
 - `lib/hand/classifier.ts`는 `camera/camera_V1.2/camera/gesture_classifier.py`와 **같은 규칙과 임계값**을 써야 한다. 파이썬 쪽을 바꾸면 여기도 같이 바꾼다.
   - 2026-12-02에 합성 손 3,000개로 비교했을 때 결과가 모두 일치했다.
@@ -116,6 +131,7 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 
 ## 6. 변경 이력
 - **2026-12-02** 랜딩 페이지 `/landing`을 추가했다(`app/landing/page.tsx`, `components/landing/*`, `globals.css`의 `landing-*` 애니메이션). 단독 HTML 내보내기(`npm run landing:html` → `landing.html`)를 추가했다.
+- **2026-12-03** 구글·카카오 로그인(선택)을 추가했다(next-auth v4, `poly_tech_users`, `poly_tech_scores.user_id`, `/api/me`, `LoginPanel`).
 - **2026-12-03** 랜딩을 첫 화면(`/`)으로 옮기고 게임을 `/play`로 옮겼다. `/landing` → `/` 영구 리다이렉트(`next.config.ts`).
 - **2026-12-02** 손동작(카메라) 조작을 추가했다(`lib/hand/*`, `components/HandCam.tsx`, 엔진 `left`/`right` 액션, TRD §6). 휴대폰에서 START 버튼이 화면 아래로 잘리던 문제를 고쳤다(sticky 하단 버튼, 헤더 축소, safe-area). TRD 마크다운 형식을 정리했다. 이 CLAUDE.md와 README.md를 새로 만들었다.
 - **이전 커밋:** 랭킹 API를 game_id 방식으로 재구성했다(advisory lock). Vercel 함수 리전을 sin1로 설정했다. 스마트 물류 테마와 캐릭터 6종 스킬을 넣었다.

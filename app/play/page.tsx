@@ -6,6 +6,7 @@ import Leaderboard, { API_TIMEOUT_MS, type ScoreRow } from "@/components/Leaderb
 import CharacterAvatar from "@/components/CharacterAvatar";
 import TechHero from "@/components/TechHero";
 import HandCam, { useHandEvents, useHandStatus } from "@/components/HandCam";
+import LoginPanel, { type Account } from "@/components/LoginPanel";
 import { hand } from "@/lib/hand/tracker";
 import {
   CHARACTERS, DEFAULT_CHARACTER, getCharacter, isCharacterId, isUnlocked, type CharacterId,
@@ -83,6 +84,7 @@ export default function Home() {
   const [jiggle, setJiggle] = useState<CharacterId | null>(null);
   const [inputFlash, setInputFlash] = useState(false);
   const [handOn, setHandOn] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
   const handStatus = useHandStatus();
   const gameIdRef = useRef<Promise<string | null>>(Promise.resolve(null));
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -114,6 +116,23 @@ export default function Home() {
     if (isCharacterId(ch) && isUnlocked(getCharacter(ch), b, dev)) setSelected(ch);
     if (getItem(KEYS.hand) === "1") { setHandOn(true); void hand.start(); }
     refreshTop();
+
+    // 로그인 상태: 계정 최고 기록이 이 기기보다 높으면 받아 와서 해금에 반영, 닉네임이 비었으면 계정 이름으로 채움
+    fetch("/api/me", { signal: AbortSignal.timeout(API_TIMEOUT_MS), cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((a: Account) => {
+        setAccount(a);
+        if (!a.user) return;
+        if (a.best_score !== null && a.best_score > getInt(KEYS.best)) {
+          setItem(KEYS.best, String(a.best_score));
+          setBest(a.best_score);
+        }
+        if (!getItem(KEYS.nickname) && a.user.name) {
+          const v = validateNickname(graphemes(a.user.name.trim()).slice(0, NICK_MAX).join(""));
+          if (v.ok) setNickname(v.value);
+        }
+      })
+      .catch(() => setAccount(null));
   }, [refreshTop]);
 
   const startGame = () => {
@@ -399,6 +418,9 @@ export default function Home() {
             })}
           </div>
         </div>
+
+        {/* 구글·카카오 로그인 (선택) */}
+        <LoginPanel account={account} />
 
         {/* 닉네임 */}
         <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3">
