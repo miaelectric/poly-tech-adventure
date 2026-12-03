@@ -1,14 +1,14 @@
-// 랜딩 페이지(/landing)를 파일 하나짜리 HTML로 내보낸다.
+// 랜딩 페이지(/)를 파일 하나짜리 HTML로 내보낸다.
 // 사용: npm run dev 를 켠 상태에서 → npm run landing:html
 //   LANDING_SRC   읽어 올 주소 (기본 http://localhost:3000)
-//   LANDING_PLAY  START 버튼이 갈 게임 주소 (기본 https://poly-tech-adventure.vercel.app/)
+//   LANDING_PLAY  START 버튼이 갈 게임 주소 (기본 https://poly-tech-adventure.vercel.app/play)
 //   출력: landing.html (저장소 루트)
 // Next 스크립트는 모두 빼고, CSS는 <style>로 넣고, 퀴즈·TOP 5는 아래 작은 스크립트가 대신 동작시킨다.
 
 import { writeFile } from "node:fs/promises";
 
 const SRC = (process.env.LANDING_SRC ?? "http://localhost:3000").replace(/\/$/, "");
-const PLAY = process.env.LANDING_PLAY ?? "https://poly-tech-adventure.vercel.app/";
+const PLAY = process.env.LANDING_PLAY ?? "https://poly-tech-adventure.vercel.app/play";
 const OUT = new URL("../landing.html", import.meta.url);
 
 const get = async (url) => {
@@ -19,9 +19,9 @@ const get = async (url) => {
 
 let html;
 try {
-  html = await get(`${SRC}/landing`);
+  html = await get(`${SRC}/`);
 } catch (e) {
-  console.error(`랜딩 페이지를 읽지 못했어요 (${SRC}/landing). npm run dev 가 켜져 있는지 확인하세요.\n`, e.message);
+  console.error(`랜딩 페이지를 읽지 못했어요 (${SRC}/). npm run dev 가 켜져 있는지 확인하세요.\n`, e.message);
   process.exit(1);
 }
 
@@ -39,7 +39,7 @@ html = html
   .replace(/<next-route-announcer[\s\S]*?<\/next-route-announcer>/g, "");
 
 // 3. 게임으로 가는 링크를 배포 주소로
-html = html.replace(/href="\/"/g, `href="${PLAY}"`);
+html = html.replace(/href="\/play"/g, `href="${PLAY}"`);
 
 // 4. 퀴즈 맛보기 + TOP 5 (React 컴포넌트 대신 쓰는 바닐라 스크립트)
 const runtime = `<script>
@@ -100,7 +100,7 @@ const runtime = `<script>
     if (body) body.outerHTML = '<p class="text-center text-slate-400 py-10">실시간 랭킹은 게임에서 확인하세요.<br><a href="' + PLAY + '" class="inline-block mt-3 text-cyan-300 underline">명예의 전당 보러 가기 →</a></p>';
   };
   if (location.protocol === "file:") fallback();
-  else fetch(new URL("api/scores", PLAY), { cache: "no-store" })
+  else fetch(new URL("/api/scores", PLAY), { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((rows) => {
       if (!rows.length) return fallback();

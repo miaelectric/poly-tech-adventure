@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { StoreUnavailableError, getTopScores, submitScore } from "@/lib/score_store";
 import { isValidGameId, isValidScore, validateNickname } from "@/lib/game_rules";
 import { isCharacterId } from "@/lib/characters";
+import { currentUser } from "@/lib/auth";
 
 // 랭킹은 항상 최신 데이터
 export const dynamic = "force-dynamic";
@@ -58,9 +59,12 @@ export async function POST(req: NextRequest) {
   if (!isValidScore(body.score)) return err(400, "invalid_score", "1 섹터 이상만 기록할 수 있어요.");
 
   // 3~8. 잠금 → game_id 확인 → 중복 확인 → 플레이 시간 검증 → 저장 → 순위 (lib/score_store.js)
+  //    로그인 상태면 기록을 계정에 연결 (게스트는 null)
+  const user = await currentUser().catch(() => null);
   try {
     const r = await submitScore({
       gameId: body.game_id, playerName: nick.value, characterId: body.character_id, score: body.score,
+      userId: user?.id ?? null,
     });
     if (r.ok) return json({ id: r.id, rank: r.rank }, 201);
     const [status, message] = REJECT[r.reason];

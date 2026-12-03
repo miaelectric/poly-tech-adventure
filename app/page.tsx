@@ -1,531 +1,361 @@
-"use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import Leaderboard, { API_TIMEOUT_MS, type ScoreRow } from "@/components/Leaderboard";
+import type { Metadata } from "next";
+import Link from "next/link";
 import CharacterAvatar from "@/components/CharacterAvatar";
 import TechHero from "@/components/TechHero";
-import HandCam, { useHandEvents, useHandStatus } from "@/components/HandCam";
-import { hand } from "@/lib/hand/tracker";
-import {
-  CHARACTERS, DEFAULT_CHARACTER, getCharacter, isCharacterId, isUnlocked, type CharacterId,
-} from "@/lib/characters";
-import { isMuted, setMuted, sfx } from "@/lib/sound";
-import { KEYS, getInt, getItem, setItem } from "@/lib/storage";
-import { NICK_MAX, graphemes, isValidScore, validateNickname } from "@/lib/game_rules";
+import QuizDemo from "@/components/landing/QuizDemo";
+import TopRunners from "@/components/landing/TopRunners";
+import { CHARACTERS } from "@/lib/characters";
+import { avatarDataUrl } from "@/lib/avatars";
 
-const GameCanvas = dynamic(() => import("@/components/GameCanvas"), { ssr: false });
+const HERO_SRC = avatarDataUrl("e_human");
 
-type Screen = "start" | "game" | "gameover";
-type SaveState = "idle" | "saving" | "saved" | "failed" | "skipped" | "unavailable" | "rejected";
+// 랜딩 페이지 (/): 게임 소개 + 게임(/play)으로 보내는 CTA
+export const metadata: Metadata = {
+  title: "폴리의 테크 모험 — 스마트 물류 아케이드",
+  description:
+    "컨베이어 발판을 오르고, 보안 퀴즈를 통과하고, 6명의 캐릭터를 해금하세요. 키보드·터치·손동작으로 즐기는 무료 웹 게임.",
+};
 
-const VERSION = "v2.0.0";
-const IS_DEV = process.env.NODE_ENV !== "production";
-const RANDOM_NAMES = ["폴리봇", "AGV-01", "물류왕", "스캐너", "로봇팔", "칩셋", "오토봇", "센서왕", "바코드", "테크러너"];
+const ZONES = [
+  { from: 0, name: "1F 입출고장", desc: "랙 선반과 도크 표지등 사이로 첫 발판을 밟아요.", color: "#06B6D4" },
+  { from: 25, name: "자동화 분류 라인", desc: "바코드 스캐너와 분류 벨트가 쉴 새 없이 돌아가요.", color: "#3B82F6" },
+  { from: 50, name: "고공 AGV 허브", desc: "무인운반로봇이 오가는 높은 허브 구역이에요.", color: "#8B5CF6" },
+  { from: 100, name: "중앙 AI 관제탑", desc: "물류 센터의 꼭대기. 골드빛 관제탑이 기다려요.", color: "#F59E0B" },
+];
 
-/** 타임아웃 + 재시도 1회 (네트워크 오류·5xx만 재시도) */
-async function postScore(body: object): Promise<Response> {
-  const send = () =>
-    fetch("/api/scores", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      keepalive: true,
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
-    });
-  try {
-    const r = await send();
-    if (r.status < 500 || r.status === 503) return r;
-  } catch { /* 재시도 */ }
-  return send();
-}
+const CONTROLS = [
+  {
+    icon: "⌨️",
+    title: "키보드",
+    rows: [
+      ["TURN", "A · ← · Space"],
+      ["CLIMB", "D · → · Enter"],
+      ["일시정지", "Esc · P"],
+      ["퀴즈", "1 · 2 · 3"],
+    ],
+  },
+  {
+    icon: "📱",
+    title: "터치",
+    rows: [
+      ["TURN", "왼쪽 버튼"],
+      ["CLIMB", "오른쪽 버튼"],
+      ["일시정지", "❚❚ 버튼"],
+      ["퀴즈", "보기 누르기"],
+    ],
+  },
+  {
+    icon: "✋",
+    title: "손동작 (카메라)",
+    rows: [
+      ["왼쪽 / 오른쪽", "주먹 + 엄지 👈 / 👉"],
+      ["시작 · 재가동", "👍"],
+      ["일시정지", "👎"],
+      ["퀴즈", "손가락 1 · 2 · 3개"],
+    ],
+    badge: "NEW",
+  },
+];
 
-/** 게임 시작: 서버가 발급한 game_id (플레이 시간 검증·중복 등록 방지용) */
-function requestGame(): Promise<string | null> {
-  return fetch("/api/games", { method: "POST", signal: AbortSignal.timeout(API_TIMEOUT_MS), cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j: { game_id?: string } | null) => j?.game_id ?? null)
-    .catch(() => null);
-}
+// 지그재그 발판 (아래 → 위)
+const PADS = [
+  { x: 40, y: 250 },
+  { x: 100, y: 210 },
+  { x: 160, y: 170 },
+  { x: 100, y: 130 },
+  { x: 160, y: 90 },
+  { x: 220, y: 50 },
+  { x: 280, y: 10 },
+];
 
-/** 테크 패널 프레임 */
-function Shell({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function SectionTitle({ eyebrow, title, desc }: { eyebrow: string; title: string; desc?: string }) {
   return (
-    <main className="w-full h-[100dvh] overflow-y-auto overscroll-contain flex justify-center items-start sm:items-center p-2 sm:p-4">
-      <div
-        className={`relative w-full max-w-[430px] min-h-full sm:min-h-[800px] bg-slate-950/85 backdrop-blur-md rounded-[28px] border border-cyan-500/40 shadow-[0_0_40px_rgba(6,182,212,0.18)] overflow-clip flex flex-col ${className}`}
-      >
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
-        {children}
-      </div>
-    </main>
+    <div className="text-center mb-8 sm:mb-10">
+      <p className="font-orbitron text-[11px] sm:text-xs tracking-[0.3em] text-cyan-400 mb-2">{eyebrow}</p>
+      <h2 className="text-3xl sm:text-4xl text-slate-50">{title}</h2>
+      {desc && <p className="mt-3 text-slate-400 max-w-xl mx-auto leading-relaxed">{desc}</p>}
+    </div>
   );
 }
 
-export default function Home() {
-  const [screen, setScreen] = useState<Screen>("start");
-  const [gameKey, setGameKey] = useState(0);
-  const [nickname, setNickname] = useState("");
-  const [selected, setSelected] = useState<CharacterId>(DEFAULT_CHARACTER);
-  const [best, setBest] = useState(0);
-  const [devAll, setDevAll] = useState(false);
-  const [topScore, setTopScore] = useState<number | null>(null);
-  const [finalScore, setFinalScore] = useState(0);
-  const [prevBest, setPrevBest] = useState(0);
-  const [newUnlocks, setNewUnlocks] = useState<CharacterId[]>([]);
-  const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [saveMsg, setSaveMsg] = useState("");
-  const [myId, setMyId] = useState<number | null>(null);
-  const [myRank, setMyRank] = useState<number | null>(null);
-  const [muted, setMutedState] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [toast, setToast] = useState("");
-  const [jiggle, setJiggle] = useState<CharacterId | null>(null);
-  const [inputFlash, setInputFlash] = useState(false);
-  const [handOn, setHandOn] = useState(false);
-  const handStatus = useHandStatus();
-  const gameIdRef = useRef<Promise<string | null>>(Promise.resolve(null));
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const spec = getCharacter(selected);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 1800);
-  }, []);
-
-  const refreshTop = useCallback(() => {
-    fetch("/api/scores", { signal: AbortSignal.timeout(API_TIMEOUT_MS), cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((rows: ScoreRow[]) => setTopScore(rows[0]?.score ?? 0))
-      .catch(() => setTopScore(null));
-  }, []);
-
-  useEffect(() => {
-    const b = getInt(KEYS.best);
-    const dev = IS_DEV && getItem(KEYS.devUnlockAll) === "1";
-    setBest(b);
-    setDevAll(dev);
-    setMutedState(isMuted());
-    const nick = getItem(KEYS.nickname);
-    if (nick) setNickname(nick);
-    const ch = getItem(KEYS.character);
-    if (isCharacterId(ch) && isUnlocked(getCharacter(ch), b, dev)) setSelected(ch);
-    if (getItem(KEYS.hand) === "1") { setHandOn(true); void hand.start(); }
-    refreshTop();
-  }, [refreshTop]);
-
-  const startGame = () => {
-    gameIdRef.current = requestGame(); // 게임마다 새 game_id
-    setPrevBest(getInt(KEYS.best));
-    setNewUnlocks([]);
-    setGameKey((k) => k + 1);
-    setScreen("game");
-  };
-
-  const handleStart = () => {
-    const r = validateNickname(nickname);
-    if (!r.ok) {
-      showToast(`✏️ ${r.error}`);
-      setInputFlash(true);
-      setTimeout(() => setInputFlash(false), 400);
-      return;
-    }
-    setNickname(r.value);
-    setItem(KEYS.nickname, r.value);
-    setItem(KEYS.character, selected);
-    sfx.click();
-    startGame();
-  };
-
-  const handleSelect = (id: CharacterId) => {
-    const c = getCharacter(id);
-    if (!isUnlocked(c, best, devAll)) {
-      showToast(`🔒 ${c.unlockScore} SECTOR를 돌파하면 해금돼요!`);
-      setJiggle(id);
-      setTimeout(() => setJiggle(null), 300);
-      return;
-    }
-    setSelected(id);
-    setItem(KEYS.character, id);
-    sfx.click();
-  };
-
-  const toggleSound = () => {
-    const next = !muted;
-    setMuted(next);
-    setMutedState(next);
-    if (!next) sfx.click();
-    showToast(next ? "효과음 OFF 🔇" : "효과음 ON 🔊");
-  };
-
-  const toggleHand = () => {
-    const next = !handOn;
-    setHandOn(next);
-    setItem(KEYS.hand, next ? "1" : "0");
-    if (next) void hand.start(); else hand.stop();
-    sfx.click();
-  };
-
-  const toggleDevAll = () => {
-    const next = !devAll;
-    setDevAll(next);
-    setItem(KEYS.devUnlockAll, next ? "1" : "0");
-    if (!next && !isUnlocked(getCharacter(selected), best)) setSelected(DEFAULT_CHARACTER);
-    showToast(next ? "개발 모드: 전체 캐릭터 해금" : "개발 모드 해금 해제");
-  };
-
-  const saveScore = useCallback(async (score: number) => {
-    setSaveState("saving");
-    setSaveMsg("");
-    const gameId = await gameIdRef.current;
-    if (!gameId) {
-      // game_id 발급 실패(서버 미설정·네트워크) → 같은 game_id로 재시도할 수 없으므로 저장 불가 안내
-      setSaveState("unavailable");
-      return;
-    }
-    try {
-      const r = await postScore({ game_id: gameId, player_name: nickname, character_id: selected, score });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 201) {
-        setMyId(j.id ?? null);
-        setMyRank(j.rank ?? null);
-        setSaveState("saved");
-      } else if (r.status === 503) {
-        setSaveState("unavailable");
-      } else if (r.status >= 400 && r.status < 500) {
-        setSaveMsg(j.message ?? "기록을 저장할 수 없어요.");
-        setSaveState("rejected");
-      } else {
-        setSaveState("failed");
-      }
-    } catch (e) {
-      console.error("Score save failed", e);
-      setSaveState("failed");
-    }
-  }, [nickname, selected]);
-
-  const handleGameOver = useCallback((score: number) => {
-    setFinalScore(score);
-    setMyId(null);
-    setMyRank(null);
-    setBest(getInt(KEYS.best));
-    setScreen("gameover");
-    if (!isValidScore(score)) { setSaveState("skipped"); return; }
-    void saveScore(score);
-  }, [saveScore]);
-
-  const handleUnlock = useCallback((id: CharacterId) => {
-    setNewUnlocks((u) => (u.includes(id) ? u : [...u, id]));
-    setBest(getInt(KEYS.best));
-  }, []);
-
-  const handleRetry = () => { sfx.click(); refreshTop(); startGame(); };
-  const handleCharSelect = () => { sfx.click(); refreshTop(); setScreen("start"); };
-
-  // 손동작: 시작 화면 👍 = 시스템 가동, 결과 화면 👍 = 재가동
-  useHandEvents((e) => {
-    if (e.type !== "gesture" || e.gesture !== "THUMB_UP") return;
-    if (screen === "start" && !showSettings) handleStart();
-    else if (screen === "gameover" && saveState !== "saving") handleRetry();
-  }, handOn && screen !== "game");
-
-  // ---------- S2. 인게임 ----------
-  if (screen === "game") {
-    return (
-      <main className="flex items-center justify-center w-full h-[100dvh]">
-        <div className="relative w-full h-full overflow-hidden sm:rounded-[28px] sm:border sm:border-cyan-500/40 sm:my-4 sm:h-[calc(100dvh-2rem)]" style={{ maxWidth: 430 }}>
-          <GameCanvas key={gameKey} character={selected} onGameOver={handleGameOver} onUnlock={handleUnlock} handMode={handOn && handStatus === "ready"} />
-        </div>
-      </main>
-    );
-  }
-
-  // ---------- S4. 결과 및 랭킹 ----------
-  if (screen === "gameover") {
-    const isNewBest = finalScore > prevBest;
-    return (
-      <Shell className="p-4 sm:p-5">
-        <div className="relative z-10 text-center flex flex-col items-center animate-pop-in">
-          <p className="font-orbitron text-[11px] tracking-[0.3em] text-rose-400">SYSTEM HALTED</p>
-          <h1 className="text-3xl text-rose-100 leading-tight" style={{ textShadow: "0 0 14px rgba(244,63,94,0.7)" }}>
-            GAME OVER
-          </h1>
-          <div className="mt-3 w-full grid grid-cols-3 rounded-2xl border border-slate-700 bg-slate-900/70 py-3">
-            <div className="flex flex-col items-center">
-              <span className="text-[11px] text-slate-400">이번 기록</span>
-              <span className="font-orbitron text-2xl text-cyan-200">{finalScore}</span>
-              <span className="font-orbitron text-[9px] text-slate-500">SECTOR</span>
-            </div>
-            <div className="flex flex-col items-center border-x border-slate-700">
-              <span className="text-[11px] text-slate-400">최고 기록</span>
-              <span className="font-orbitron text-2xl text-amber-300">{best}</span>
-              <span className="font-orbitron text-[9px] text-slate-500">{isNewBest ? "NEW BEST!" : "SECTOR"}</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="text-[11px] text-slate-400">현재 순위</span>
-              <span className="font-orbitron text-2xl text-slate-100">{myRank ?? "-"}</span>
-              <span className="font-orbitron text-[9px] text-slate-500">RANK</span>
-            </div>
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
-            <CharacterAvatar id={selected} size={28} />
-            <span>{nickname} · <span style={{ color: spec.themeColor }}>{spec.name}</span></span>
-          </div>
-          {newUnlocks.length > 0 && (
-            <div className="mt-2 w-full rounded-xl border border-amber-400/60 bg-amber-500/10 px-3 py-2 flex items-center gap-2 justify-center">
-              {newUnlocks.map((id) => <CharacterAvatar key={id} id={id} size={34} bob />)}
-              <span className="text-sm text-amber-200">
-                NEW UNLOCK · {newUnlocks.map((id) => getCharacter(id).name).join(", ")}
-              </span>
-            </div>
-          )}
-          {saveState === "skipped" && <p className="mt-2 text-xs text-slate-400">0 SECTOR는 랭킹에 기록되지 않아요</p>}
-          {saveState === "unavailable" && <p className="mt-2 text-xs text-amber-300">랭킹 서버가 준비되지 않아 기록을 저장하지 못했어요</p>}
-          {saveState === "rejected" && <p className="mt-2 text-xs text-rose-400">{saveMsg}</p>}
-          {saveState === "failed" && (
-            <div className="mt-2 flex items-center gap-2 text-xs text-rose-300">
-              기록 저장에 실패했어요
-              <button onClick={() => void saveScore(finalScore)} className="px-2.5 py-0.5 rounded-full border border-rose-400/60 hover:bg-rose-500/10 active:scale-95 transition">
-                다시 시도
-              </button>
-            </div>
-          )}
-          {myRank !== null && myRank > 20 && <p className="mt-2 text-xs text-slate-400">아쉽게 TOP 20 밖이에요. 다시 도전!</p>}
-        </div>
-
-        <div className="flex-1 min-h-0 mt-3 flex flex-col">
-          {saveState === "saving" ? (
-            <p className="text-center text-cyan-300 mt-8">기록 전송 중...</p>
-          ) : (
-            <Leaderboard key={myId ?? saveState} myId={myId} />
-          )}
-        </div>
-
-        <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-3 grid grid-cols-2 gap-2.5 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 4px)" }}>
-          <button onClick={handleRetry}
-            className="btn-3d py-3 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 text-white text-lg shadow-start-btn border border-cyan-200/50">
-            ⟳ 재가동 <span className="font-orbitron text-xs">{handOn ? "👍" : "RETRY"}</span>
-          </button>
-          <button onClick={handleCharSelect}
-            className="btn-3d py-3 rounded-2xl border border-slate-600 bg-slate-800 text-slate-100 text-lg hover:border-cyan-400/60">
-            캐릭터 선택
-          </button>
-        </div>
-      </Shell>
-    );
-  }
-
-  // ---------- S1. 시작 화면 ----------
+function PlayButton({ big = false }: { big?: boolean }) {
   return (
-    <Shell className="p-4 sm:p-5">
-      <nav className="relative z-10 flex items-center justify-between pb-1">
-        <div className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1.5">
-          <span>🏆</span>
-          <div className="flex flex-col leading-none">
-            <span className="text-[10px] text-slate-400">최고 랭킹</span>
-            <span className="font-orbitron text-xs text-amber-300">{topScore === null ? "-" : `${topScore} SECTOR`}</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={toggleSound} aria-label="사운드 토글"
-            className="w-9 h-9 rounded-full border border-slate-700 bg-slate-900/80 hover:border-cyan-400/60 active:scale-90 transition flex items-center justify-center">
-            {muted ? "🔇" : "🔊"}
-          </button>
-          <button onClick={() => { sfx.click(); setShowSettings(true); }} aria-label="설정"
-            className="w-9 h-9 rounded-full border border-slate-700 bg-slate-900/80 hover:border-cyan-400/60 active:scale-90 transition flex items-center justify-center">
-            ⚙️
-          </button>
-        </div>
-      </nav>
+    <Link
+      href="/play"
+      className={`btn-3d inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 text-white shadow-start-btn ${
+        big ? "px-10 py-4 text-2xl" : "px-7 py-3 text-xl"
+      }`}
+    >
+      시스템 가동 <span className="font-orbitron text-sm opacity-90">(START)</span>
+    </Link>
+  );
+}
 
-      <header className="relative z-10 text-center">
-        <TechHero id={selected} color={spec.themeColor} />
-        <h1 className="neon-title text-[32px] sm:text-[38px] leading-none mt-1 tracking-wide">폴리의 테크 모험</h1>
-        <p className="font-orbitron text-[10px] tracking-[0.35em] text-cyan-400/80 mt-1.5">POLY&apos;S TECH ADVENTURE</p>
+export default function Landing() {
+  return (
+    <main className="landing h-[100dvh] overflow-y-auto overflow-x-hidden scroll-smooth">
+      {/* 랜딩은 가로 화면도 허용 */}
+      <style>{`.rotate-hint{display:none!important}`}</style>
+
+      {/* 상단 바 */}
+      <header className="sticky top-0 z-20 backdrop-blur-md bg-[#0B1120]/75 border-b border-cyan-500/20">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CharacterAvatar id="e_human" size={30} />
+            <span className="neon-title text-lg">폴리의 테크 모험</span>
+          </span>
+          <nav className="flex items-center gap-4 text-sm">
+            <a href="#how" className="hidden sm:inline text-slate-300 hover:text-cyan-300">플레이 방법</a>
+            <a href="#characters" className="hidden sm:inline text-slate-300 hover:text-cyan-300">캐릭터</a>
+            <a href="#ranking" className="hidden sm:inline text-slate-300 hover:text-cyan-300">랭킹</a>
+            <Link href="/play" className="rounded-xl border border-cyan-400/70 px-3 py-1.5 text-cyan-200 hover:bg-cyan-500/10">
+              플레이 ▶
+            </Link>
+          </nav>
+        </div>
       </header>
 
-      <section className="relative z-10 flex flex-col gap-3 mt-3">
-        {/* 선택 캐릭터 + 스킬 카드 */}
-        <div className="relative overflow-hidden rounded-2xl border bg-slate-900/80 p-3 flex gap-3 items-center"
-          style={{ borderColor: `${spec.themeColor}aa`, boxShadow: `0 0 18px ${spec.themeColor}33` }}>
-          <div aria-hidden className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-scan" />
-          <div className="w-16 h-20 rounded-xl bg-slate-950 border flex items-end justify-center shrink-0" style={{ borderColor: spec.themeColor }}>
-            <CharacterAvatar id={spec.id} size={74} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl text-slate-50">{spec.name}</h2>
-              <span className="font-orbitron text-[9px] tracking-widest px-1.5 py-0.5 rounded"
-                style={{ color: spec.themeColor, background: `${spec.themeColor}22` }}>{spec.skillType}</span>
+      {/* 히어로 */}
+      <section className="relative px-4 pt-12 sm:pt-20 pb-10">
+        <div className="max-w-5xl mx-auto grid md:grid-cols-[1.1fr_1fr] gap-10 items-center">
+          <div className="text-center md:text-left">
+            <p className="inline-block font-orbitron text-[11px] tracking-[0.25em] text-amber-300 border border-amber-400/50 rounded-full px-3 py-1 mb-5">
+              SMART LOGISTICS ARCADE
+            </p>
+            <h1 className="neon-title text-5xl sm:text-6xl leading-tight">
+              폴리의
+              <br />
+              테크 모험
+            </h1>
+            <p className="font-orbitron text-xs sm:text-sm tracking-[0.35em] text-cyan-300/80 mt-3">POLY&apos;S TECH ADVENTURE</p>
+            <p className="mt-6 text-lg sm:text-xl text-slate-300 leading-relaxed">
+              멈추지 않는 스마트 물류 센터.
+              <br className="hidden sm:block" /> 컨베이어 발판을 <span className="text-cyan-300">한 칸씩 오르며</span> 에너지가 바닥나기 전에
+              <span className="text-amber-300"> 중앙 AI 관제탑</span>까지 올라가세요.
+            </p>
+            <div className="mt-8 flex flex-col sm:flex-row gap-3 items-center md:items-start">
+              <PlayButton big />
+              <a href="#how" className="px-6 py-4 text-lg text-slate-300 hover:text-cyan-300">
+                어떻게 하나요? ↓
+              </a>
             </div>
-            <p className="text-[11px] text-slate-400 truncate">{spec.concept}</p>
-            <p className="mt-1 text-sm" style={{ color: spec.themeColor }}>⚡ {spec.skillName}</p>
-            <p className="text-xs text-slate-300 leading-snug">{spec.skillDescription}</p>
+            <p className="mt-4 text-sm text-slate-500">설치 없음 · 무료 · PC와 휴대폰 브라우저에서 바로</p>
           </div>
-        </div>
 
-        {/* 캐릭터 선택 */}
-        <div>
-          <div className="flex items-center justify-between px-1 mb-1.5">
-            <span className="text-sm text-slate-200">캐릭터 선택</span>
-            <span className="text-[11px] text-slate-400">
-              내 최고 기록 <span className="font-orbitron text-cyan-300">{best}</span> SECTOR
-              {devAll && <span className="ml-1 text-amber-400">(DEV 전체 해금)</span>}
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {CHARACTERS.map((c) => {
-              const unlocked = isUnlocked(c, best, devAll);
-              const sel = c.id === selected;
-              return (
-                <button key={c.id} type="button" aria-pressed={sel} onClick={() => handleSelect(c.id)}
-                  className={`relative rounded-xl border p-1.5 pt-2 flex flex-col items-center transition active:scale-95 ${
-                    jiggle === c.id ? "animate-jiggle" : ""
-                  } ${sel ? "bg-slate-800" : "bg-slate-900/70 hover:bg-slate-800/80"} ${unlocked ? "" : "cursor-not-allowed"}`}
-                  style={{
-                    borderColor: sel ? c.themeColor : unlocked ? "#334155" : "#1E293B",
-                    boxShadow: sel ? `0 0 14px ${c.themeColor}66` : undefined,
-                  }}>
-                  <CharacterAvatar id={c.id} size={52} locked={!unlocked} bob={sel} />
-                  <span className={`text-sm mt-0.5 ${unlocked ? "text-slate-100" : "text-slate-500"}`}>{c.name}</span>
-                  <span className="text-[10px] leading-tight" style={{ color: unlocked ? c.themeColor : "#64748B" }}>
-                    {unlocked ? c.skillName : `🔒 ${c.unlockScore} SECTOR`}
-                  </span>
-                  {sel && <span className="absolute -top-2 right-1 font-orbitron text-[8px] px-1.5 py-0.5 rounded-full text-slate-950" style={{ background: c.themeColor }}>ON</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 닉네임 */}
-        <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3">
-          <label htmlFor="nicknameInput" className="text-xs text-slate-300 mb-1.5 flex items-center justify-between">
-            <span>👤 플레이어 닉네임 <span className="text-[10px] text-slate-500">(최대 {NICK_MAX}자)</span></span>
-            <span className="font-orbitron text-[10px] text-cyan-300">{graphemes(nickname).length}/{NICK_MAX}</span>
-          </label>
-          <div className="relative">
-            <input
-              id="nicknameInput"
-              type="text"
-              maxLength={40}
-              value={nickname}
-              onChange={(e) => {
-                const g = graphemes(e.target.value);
-                setNickname(g.length > NICK_MAX ? g.slice(0, NICK_MAX).join("") : e.target.value);
-              }}
-              onKeyDown={(e) => e.key === "Enter" && handleStart()}
-              placeholder="오퍼레이터 이름 입력"
-              className={`w-full h-11 rounded-xl border border-slate-600 bg-slate-950 pl-3 pr-20 text-base text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 transition ${inputFlash ? "ring-2 ring-rose-500" : ""}`}
-            />
-            <button type="button" title="랜덤 닉네임"
-              onClick={() => {
-                const pool = RANDOM_NAMES.filter((n) => n !== nickname);
-                setNickname(pool[Math.floor(Math.random() * pool.length)]);
-                sfx.click();
-              }}
-              className="absolute right-1.5 top-1.5 h-8 px-2.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-200 text-xs hover:bg-cyan-500/20 active:scale-95 transition">
-              🎲 랜덤
-            </button>
-          </div>
-        </div>
-
-        {/* 손동작(카메라) 조작 */}
-        <div className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-200">✋ 손동작 조작 <span className="text-[10px] text-slate-500">(카메라)</span></span>
-            <button onClick={toggleHand} aria-label="손동작 조작 켜기/끄기" aria-pressed={handOn}
-              className={`w-12 h-6 rounded-full relative transition ${handOn ? "bg-cyan-500" : "bg-slate-700"}`}>
-              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${handOn ? "left-6" : "left-0.5"}`} />
-            </button>
-          </div>
-          {handOn && (
-            <div className="mt-2 flex gap-3 items-center">
-              {handStatus === "error" ? (
-                <div className="w-[112px] h-[84px] shrink-0 rounded-xl border border-rose-500/60 bg-slate-950 flex flex-col items-center justify-center gap-1 p-1">
-                  <p className="text-[10px] text-rose-300 text-center leading-tight">{hand.error}</p>
-                  <button onClick={() => void hand.start()} className="px-2 py-0.5 rounded-full border border-cyan-400/60 text-cyan-200 text-[10px]">다시 시도</button>
+          <div className="relative rounded-[28px] border border-cyan-500/40 bg-slate-950/85 shadow-[0_0_40px_rgba(6,182,212,0.18)] overflow-hidden">
+            <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+            <div className="px-5 pt-5 flex items-center justify-between">
+              <span className="font-orbitron text-cyan-200">
+                <span className="text-3xl">042</span> <span className="text-xs text-slate-400">SECTOR</span>
+              </span>
+              <span className="text-xs text-slate-400">자동화 분류 라인</span>
+            </div>
+            <div className="mx-5 mt-3 h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div className="landing-energy h-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-400 to-cyan-300" />
+            </div>
+            <TechHero id="e_human" color="#06B6D4" />
+            <div className="grid grid-cols-3 text-center border-t border-slate-800 divide-x divide-slate-800">
+              {[
+                ["6", "캐릭터"],
+                ["16", "보안 퀴즈"],
+                ["3", "조작 방식"],
+              ].map(([n, l]) => (
+                <div key={l} className="py-4">
+                  <div className="font-orbitron text-2xl text-cyan-200">{n}</div>
+                  <div className="text-xs text-slate-400">{l}</div>
                 </div>
-              ) : (
-                <HandCam className="w-[112px] h-[84px] shrink-0 rounded-xl border border-cyan-500/60" color={spec.themeColor} />
-              )}
-              <ul className="text-[11px] text-slate-300 space-y-0.5 leading-snug">
-                <li>✊ 주먹 + 엄지 <b className="text-cyan-300">👈 / 👉</b> = 그 방향 발판으로</li>
-                <li>퀴즈: 손가락 <b className="text-amber-300">1·2·3개</b> = 1·2·3번</li>
-                <li><b className="text-emerald-300">👍</b> = 게임 시작 · 👎 = 일시정지</li>
-              </ul>
+              ))}
             </div>
-          )}
-        </div>
-
-        {/* 조작 안내 */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl border border-cyan-500/40 bg-slate-900/70 px-3 py-2">
-            <p className="font-orbitron text-cyan-300 tracking-widest">⟲ TURN</p>
-            <p className="text-slate-400">방향 전환 후 전진</p>
-            <p className="text-slate-500 text-[10px] mt-0.5">A · ← · Space · 좌측 버튼</p>
-          </div>
-          <div className="rounded-xl border border-amber-500/40 bg-slate-900/70 px-3 py-2">
-            <p className="font-orbitron text-amber-300 tracking-widest">▲ CLIMB</p>
-            <p className="text-slate-400">바라보는 방향으로 전진</p>
-            <p className="text-slate-500 text-[10px] mt-0.5">D · → · Enter · 우측 버튼</p>
           </div>
         </div>
       </section>
 
-      <footer className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-3 mt-auto bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 4px)" }}>
-        <button type="button" onClick={handleStart}
-          className="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-b from-cyan-400 via-sky-500 to-blue-600 border border-cyan-200/60 shadow-start-btn text-white text-2xl tracking-wider flex items-center justify-center gap-2">
-          <span>시스템 가동</span>
-          <span className="font-orbitron text-sm opacity-90">(START)</span>
-        </button>
-        <p className="text-center font-orbitron text-[9px] tracking-widest text-slate-600 mt-3">{VERSION} · SMART LOGISTICS ARCADE</p>
-      </footer>
-
-      {/* 토스트 */}
-      <div aria-live="polite"
-        className={`pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full border border-cyan-500/40 bg-slate-950/95 px-4 py-2 text-xs text-cyan-100 shadow-lg transition-opacity duration-200 z-50 whitespace-nowrap ${toast ? "opacity-100" : "opacity-0"}`}>
-        {toast}
-      </div>
-
-      {/* 설정 · 게임 방법 */}
-      {showSettings && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6" onClick={() => setShowSettings(false)}>
-          <div className="w-full max-w-[360px] rounded-3xl border border-cyan-500/50 bg-slate-950 p-5 shadow-neon-cyan animate-pop-in" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-xl text-cyan-200 text-center mb-3">⚙️ 설정 · 게임 방법</h3>
-            <div className="flex items-center justify-between rounded-2xl border border-slate-700 px-3 py-2 mb-2">
-              <span className="text-sm text-slate-200">효과음</span>
-              <button onClick={toggleSound} aria-label="효과음 켜기/끄기"
-                className={`w-12 h-6 rounded-full relative transition ${muted ? "bg-slate-700" : "bg-cyan-500"}`}>
-                <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${muted ? "left-0.5" : "left-6"}`} />
-              </button>
+      {/* 플레이 방법 */}
+      <section id="how" className="px-4 py-16 sm:py-24 scroll-mt-14">
+        <div className="max-w-5xl mx-auto">
+          <SectionTitle eyebrow="HOW TO PLAY" title="버튼은 단 두 개" desc="발판은 왼쪽·오른쪽 대각선으로 이어져요. 다음 발판이 같은 방향이면 CLIMB, 반대 방향이면 TURN!" />
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            <div className="relative rounded-3xl border border-slate-700 bg-slate-950/70 p-6 overflow-hidden">
+              <svg viewBox="0 0 340 280" className="w-full h-auto" aria-label="지그재그로 이어진 발판 예시">
+                {PADS.map((p, i) => (
+                  <g key={i} className="landing-pad" style={{ animationDelay: `${i * 0.35}s` }}>
+                    <rect x={p.x} y={p.y + 12} width="56" height="12" rx="3" fill="#1E293B" stroke="#334155" />
+                    <rect x={p.x + 4} y={p.y + 20} width="48" height="2.5" rx="1" fill="#06B6D4" className="landing-pad-led" />
+                  </g>
+                ))}
+                <image href={HERO_SRC} x="169" y="134" width="38" height="48" className="animate-bob" />
+                {/* 다음 발판으로 가는 조작 */}
+                <text x="162" y="228" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
+                <text x="222" y="188" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
+                <text x="16" y="148" fill="#F59E0B" fontSize="11" fontFamily="Orbitron">⟲ TURN</text>
+                <text x="222" y="108" fill="#F59E0B" fontSize="11" fontFamily="Orbitron">⟲ TURN</text>
+                <text x="282" y="68" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
+              </svg>
             </div>
-            {IS_DEV && (
-              <div className="flex items-center justify-between rounded-2xl border border-amber-500/40 px-3 py-2 mb-2">
-                <span className="text-sm text-amber-200">DEV · 전체 캐릭터 해금</span>
-                <button onClick={toggleDevAll} aria-label="개발 모드 전체 해금"
-                  className={`w-12 h-6 rounded-full relative transition ${devAll ? "bg-amber-500" : "bg-slate-700"}`}>
-                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${devAll ? "left-6" : "left-0.5"}`} />
-                </button>
+            <div className="grid gap-4">
+              <div className="rounded-2xl border border-cyan-500/40 bg-slate-950/70 p-5 flex gap-4 items-start">
+                <span className="shrink-0 font-orbitron text-cyan-300 text-xl w-16 h-16 rounded-2xl bg-cyan-500/10 grid place-items-center">▲</span>
+                <div>
+                  <h3 className="text-xl text-slate-50">CLIMB <span className="text-slate-400 text-base">· 전진</span></h3>
+                  <p className="text-slate-400 mt-1">바라보는 방향으로 한 칸 올라가요.</p>
+                </div>
               </div>
-            )}
-            <ul className="text-xs text-slate-300 space-y-1.5 rounded-2xl border border-slate-700 p-3">
-              <li>▲ <b className="text-amber-300">CLIMB</b>: 바라보는 방향의 다음 발판으로 전진</li>
-              <li>⟲ <b className="text-cyan-300">TURN</b>: 방향을 바꾼 뒤 전진</li>
-              <li>⚡ 빠르게 이동할수록 에너지가 충전돼요. 0이 되거나 방향을 틀리면 SYSTEM HALTED!</li>
-              <li>💾 발판 위 데이터 칩은 에너지를 채워 줘요.</li>
-              <li>🛡 30 · 50 · 80 섹터(이후 50마다) 보안 게이트 퀴즈 — 정답 시 에너지 100%</li>
-              <li>🔓 20 · 40 · 60 · 80 · 100 섹터 돌파 시 교수님 캐릭터 해금</li>
-            </ul>
-            <button onClick={() => setShowSettings(false)}
-              className="btn-3d mt-4 w-full py-2.5 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 text-white text-lg">
-              닫기
-            </button>
+              <div className="rounded-2xl border border-amber-400/40 bg-slate-950/70 p-5 flex gap-4 items-start">
+                <span className="shrink-0 font-orbitron text-amber-300 text-xl w-16 h-16 rounded-2xl bg-amber-500/10 grid place-items-center">⟲</span>
+                <div>
+                  <h3 className="text-xl text-slate-50">TURN <span className="text-slate-400 text-base">· 방향 전환</span></h3>
+                  <p className="text-slate-400 mt-1">몸을 돌린 뒤 반대쪽 발판으로 올라가요.</p>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-700 bg-slate-950/70 p-5 flex gap-4 items-start">
+                <span className="shrink-0 text-2xl w-16 h-16 rounded-2xl bg-slate-800 grid place-items-center">⚡</span>
+                <div>
+                  <h3 className="text-xl text-slate-50">에너지를 지켜라</h3>
+                  <p className="text-slate-400 mt-1">
+                    에너지는 계속 줄어들고, 빠르게 오를수록 다시 차요. 발판 위 <span className="text-cyan-300">데이터 칩</span>을 줍고, 방향을 잘못
+                    고르면 추락!
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      )}
-    </Shell>
+      </section>
+
+      {/* 조작 방식 */}
+      <section className="px-4 py-16 sm:py-24 bg-slate-950/40 border-y border-slate-800/80">
+        <div className="max-w-5xl mx-auto">
+          <SectionTitle eyebrow="CONTROLS" title="키보드, 터치, 그리고 손동작" desc="웹캠을 켜면 손짓만으로 플레이할 수 있어요. 주먹을 쥐고 엄지로 가고 싶은 방향을 가리키세요." />
+          <div className="grid md:grid-cols-3 gap-4">
+            {CONTROLS.map((c) => (
+              <div
+                key={c.title}
+                className={`relative rounded-3xl border p-5 bg-slate-950/80 ${c.badge ? "border-cyan-400/70 shadow-neon-cyan" : "border-slate-700"}`}
+              >
+                {c.badge && (
+                  <span className="absolute -top-2.5 right-4 font-orbitron text-[10px] tracking-widest bg-cyan-400 text-slate-950 px-2 py-0.5 rounded-full">
+                    {c.badge}
+                  </span>
+                )}
+                <div className="text-4xl mb-3">{c.icon}</div>
+                <h3 className="text-xl text-slate-50 mb-3">{c.title}</h3>
+                <dl className="grid gap-2 text-sm">
+                  {c.rows.map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-3 border-b border-slate-800 pb-2 last:border-0">
+                      <dt className="text-slate-400">{k}</dt>
+                      <dd className="text-slate-100 text-right">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+          <p className="text-center text-xs text-slate-500 mt-5">
+            손동작 인식은 브라우저 안에서만 처리돼요(MediaPipe). 카메라 영상은 서버로 보내지 않아요.
+          </p>
+        </div>
+      </section>
+
+      {/* 캐릭터 */}
+      <section id="characters" className="px-4 py-16 sm:py-24 scroll-mt-14">
+        <div className="max-w-5xl mx-auto">
+          <SectionTitle eyebrow="CHARACTERS" title="6명의 오퍼레이터를 해금하세요" desc="최고 기록이 20 · 40 · 60 · 80 · 100 섹터를 넘을 때마다 새 캐릭터와 고유 스킬이 열려요." />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {CHARACTERS.map((c) => (
+              <article
+                key={c.id}
+                className="group relative rounded-3xl border bg-slate-950/80 p-4 sm:p-5 flex flex-col sm:flex-row gap-3 sm:gap-4 items-center sm:items-start text-center sm:text-left transition hover:-translate-y-1"
+                style={{ borderColor: `${c.themeColor}66`, boxShadow: `0 0 24px ${c.themeColor}1f` }}
+              >
+                <span
+                  className="shrink-0 w-20 h-24 rounded-2xl grid place-items-end justify-center overflow-hidden"
+                  style={{ background: `linear-gradient(180deg, transparent, ${c.themeColor}33)` }}
+                >
+                  <CharacterAvatar id={c.id} size={86} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                    <h3 className="text-xl text-slate-50">{c.name}</h3>
+                    <span className="font-orbitron text-[9px] tracking-wider px-1.5 py-0.5 rounded" style={{ color: c.themeColor, background: `${c.themeColor}22` }}>
+                      {c.skillType}
+                    </span>
+                  </div>
+                  <p className="font-orbitron text-[10px] text-slate-500 mt-0.5">
+                    {c.unlockScore === 0 ? "DEFAULT" : `UNLOCK ${c.unlockScore} SECTOR`}
+                  </p>
+                  <p className="mt-2 text-sm" style={{ color: c.themeColor }}>
+                    ⚡ {c.skillName}
+                  </p>
+                  <p className="text-sm text-slate-400 leading-snug mt-0.5">{c.skillDescription}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 구역 */}
+      <section className="px-4 py-16 sm:py-24 bg-slate-950/40 border-y border-slate-800/80">
+        <div className="max-w-5xl mx-auto">
+          <SectionTitle eyebrow="ROUTE MAP" title="1층부터 관제탑까지" desc="오를수록 배경이 바뀌어요. 어디까지 올라갈 수 있을까요?" />
+          <ol className="relative grid gap-4 md:grid-cols-4">
+            {ZONES.map((z, i) => (
+              <li key={z.name} className="relative rounded-3xl border bg-slate-950/80 p-5" style={{ borderColor: `${z.color}66` }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-3 h-3 rounded-full" style={{ background: z.color, boxShadow: `0 0 12px ${z.color}` }} />
+                  <span className="font-orbitron text-xs" style={{ color: z.color }}>
+                    ZONE {i + 1} · {z.from}+
+                  </span>
+                </div>
+                <h3 className="text-xl text-slate-50">{z.name}</h3>
+                <p className="text-sm text-slate-400 mt-1 leading-snug">{z.desc}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 퀴즈 + 랭킹 */}
+      <section id="ranking" className="px-4 py-16 sm:py-24 scroll-mt-14">
+        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-10">
+          <div>
+            <SectionTitle eyebrow="SECURITY GATE" title="보안 게이트를 통과하라" />
+            <p className="text-slate-400 -mt-4 mb-6 text-center leading-relaxed">
+              30 · 50 · 80 섹터, 그 뒤로는 50 섹터마다 AI·스마트 팩토리 상식 퀴즈가 나와요. 지금 한번 풀어 보세요.
+            </p>
+            <QuizDemo />
+          </div>
+          <div>
+            <SectionTitle eyebrow="HALL OF FAME" title="명예의 전당" />
+            <p className="text-slate-400 -mt-4 mb-6 text-center leading-relaxed">
+              닉네임을 정하고 플레이하면 기록이 실시간 TOP 20 랭킹에 올라가요.
+            </p>
+            <TopRunners />
+          </div>
+        </div>
+      </section>
+
+      {/* 마지막 CTA */}
+      <section className="px-4 pb-20 pt-6">
+        <div className="max-w-3xl mx-auto text-center rounded-[32px] border border-cyan-500/40 bg-gradient-to-b from-cyan-500/10 to-blue-600/5 px-6 py-12 shadow-[0_0_60px_rgba(6,182,212,0.15)]">
+          <div className="flex justify-center -space-x-3 mb-6">
+            {CHARACTERS.map((c, i) => (
+              <span key={c.id} className="animate-bob" style={{ animationDelay: `${i * 0.2}s` }}>
+                <CharacterAvatar id={c.id} size={56} />
+              </span>
+            ))}
+          </div>
+          <h2 className="neon-title text-3xl sm:text-4xl">물류 센터가 가동을 기다려요</h2>
+          <p className="text-slate-400 mt-3 mb-8">로그인 없이 바로 시작. 오늘의 최고 섹터를 갱신해 보세요.</p>
+          <PlayButton big />
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-800 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-500">
+        <span className="font-orbitron tracking-widest">v2.0.0 · SMART LOGISTICS ARCADE</span>
+        <span className="mx-2">·</span>
+        폴리의 테크 모험
+      </footer>
+    </main>
   );
 }
