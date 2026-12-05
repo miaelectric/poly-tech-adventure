@@ -47,11 +47,14 @@ export default function Privacy() {
           <ul className="list-disc pl-5 space-y-1">
             <li>로그인 서비스 이름(구글/카카오)과 그 서비스가 주는 계정 식별번호</li>
             <li>표시 이름(구글 프로필 이름 또는 카카오 닉네임) — 닉네임 칸을 채우는 데만 씁니다.</li>
-            <li>계정의 최고 기록, 계정에 연결된 랭킹 기록, 가입·마지막 로그인 시각</li>
+            <li>계정의 최고 기록, 계정에 연결된 랭킹 기록, 가입·마지막 로그인 시각, 가입 뱃지 번호</li>
+            <li>
+              이메일 주소 — 처음 가입할 때 가입 뱃지 안내 메일을 한 번 보내고, 운영자만 보는 가입자 명단(구글 스프레드시트·노션 데이터베이스)에 가입 시각·뱃지 번호·표시 이름과 함께
+              적어 둡니다. 게임 데이터베이스와 로그인 쿠키에는 저장하지 않습니다. (구글은 <code>openid profile email</code>, 카카오는 <code>profile_nickname</code>
+              과 이메일 동의를 받은 경우 <code>account_email</code>을 요청)
+            </li>
           </ul>
-          <p>
-            이메일 주소와 프로필 사진은 요청하거나 저장하지 않습니다(구글은 <code>openid profile</code>, 카카오는 <code>profile_nickname</code> 권한만 요청).
-          </p>
+          <p>프로필 사진은 저장하지 않습니다.</p>
           <p className="text-slate-100 pt-2">손동작(카메라) 조작을 켤 때</p>
           <p>카메라 영상은 브라우저 안에서만 손 모양을 인식하는 데 쓰이며, 영상이나 이미지를 서버로 보내거나 저장하지 않습니다.</p>
         </Section>
@@ -60,6 +63,7 @@ export default function Privacy() {
           <ul className="list-disc pl-5 space-y-1">
             <li>명예의 전당(랭킹) 표시와 부정 기록 방지</li>
             <li>로그인한 경우: 다른 기기에서도 최고 기록과 캐릭터 해금을 이어서 쓰게 하기</li>
+            <li>처음 가입한 경우: 가입 뱃지 발급과 안내 메일 1회 발송, 가입자 현황 파악</li>
           </ul>
           <p>광고, 마케팅, 외부 판매에는 쓰지 않습니다.</p>
         </Section>
@@ -71,7 +75,7 @@ export default function Privacy() {
         <Section title="5. 보관 기간과 삭제">
           <p>
             랭킹 기록과 계정 정보는 게임을 운영하는 동안 보관합니다. 삭제를 원하시면 아래 연락처로 로그인한 서비스(구글/카카오)와 닉네임을 알려 주세요.
-            확인 후 계정 정보와 기록을 지체 없이 삭제합니다. 이 기기의 정보는 브라우저 설정에서 사이트 데이터를 지우면 바로 삭제됩니다.
+            확인 후 계정 정보·기록과 가입자 명단의 해당 줄을 지체 없이 삭제합니다. 이 기기의 정보는 브라우저 설정에서 사이트 데이터를 지우면 바로 삭제됩니다.
           </p>
         </Section>
 
@@ -80,6 +84,8 @@ export default function Privacy() {
             <li>Vercel Inc. — 웹사이트 호스팅 (서버 위치: 싱가포르)</li>
             <li>Neon Inc. — 데이터베이스 (서버 위치: 싱가포르)</li>
             <li>Google LLC, 주식회사 카카오 — 로그인 인증</li>
+            <li>Google LLC, Notion Labs, Inc. — 가입자 명단 보관(구글 스프레드시트·노션 데이터베이스)</li>
+            <li>Resend (Plus Five Five, Inc.) — 가입 뱃지 안내 메일 발송</li>
           </ul>
         </Section>
 

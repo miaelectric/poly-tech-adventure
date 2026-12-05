@@ -95,7 +95,7 @@ const runtime = `<script>
   // ---- TOP 5 (같은 사이트에 올렸을 때만 받아 와요. 파일로 열면 게임 링크를 보여 줘요) ----
   const top = document.getElementById("top-runners");
   const body = top && top.lastElementChild;
-  const NAMES = { e_human: ["E조인간", "#06B6D4"], lim_junga: ["임정아", "#A855F7"], park_jy: ["박정용", "#3B82F6"], gil_wj: ["길완제", "#10B981"], ahn_yh: ["안영휘", "#F97316"], koo_bm: ["구병모", "#F59E0B"] };
+  const NAMES = { e_human: ["E조인간", "#06B6D4"], lim_junga: ["임정아", "#A855F7"], park_jy: ["박정용", "#3B82F6"], lim_sg: ["임성국", "#EC4899"], gil_wj: ["길완제", "#10B981"], ahn_yh: ["안영휘", "#F97316"], koo_bm: ["구병모", "#F59E0B"] };
   const fallback = () => {
     if (body) body.outerHTML = '<p class="text-center text-slate-400 py-10">실시간 랭킹은 게임에서 확인하세요.<br><a href="' + PLAY + '" class="inline-block mt-3 text-cyan-300 underline">명예의 전당 보러 가기 →</a></p>';
   };

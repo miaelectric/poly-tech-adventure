@@ -1,12 +1,13 @@
-// 캐릭터 6종 정의 (docs/PRD.md §3, docs/TRD.md §3) — 클라이언트·서버 공용
+// 캐릭터 7종 정의 (docs/PRD.md §3, docs/TRD.md §3) — 클라이언트·서버 공용
 
 export type CharacterId =
   | "e_human" // E조인간 (기본)
   | "lim_junga" // 임정아 (20)
   | "park_jy" // 박정용 (40)
-  | "gil_wj" // 길완제 (60)
-  | "ahn_yh" // 안영휘 (80)
-  | "koo_bm"; // 구병모 (100)
+  | "lim_sg" // 임성국 (60)
+  | "gil_wj" // 길완제 (80)
+  | "ahn_yh" // 안영휘 (100)
+  | "koo_bm"; // 구병모 (120)
 
 export interface CharacterSpec {
   id: CharacterId;
@@ -45,21 +46,28 @@ export const CHARACTERS: CharacterSpec[] = [
     themeColor: "#3B82F6",
   },
   {
-    id: "gil_wj", name: "길완제", role: "male_prof", unlockScore: 60,
+    id: "lim_sg", name: "임성국", role: "male_prof", unlockScore: 60,
+    concept: "안경을 쓴 키 크고 듬직한 물류 시스템 교수",
+    skillName: "헤비 웨이트", skillType: "PASSIVE",
+    skillDescription: "방향을 틀려도 버텨요! 에너지 15%만 잃고 그 자리에 남아요(게임당 2회).",
+    themeColor: "#EC4899",
+  },
+  {
+    id: "gil_wj", name: "길완제", role: "male_prof", unlockScore: 80,
     concept: "안경을 쓴 온화하고 신뢰감 있는 교수",
     skillName: "긴급 백업 시스템", skillType: "ACTIVE",
     skillDescription: "방향 실수 1회를 실드로 막고 올바른 길로 자동 복구해요.",
     themeColor: "#10B981",
   },
   {
-    id: "ahn_yh", name: "안영휘", role: "male_prof", unlockScore: 80,
+    id: "ahn_yh", name: "안영휘", role: "male_prof", unlockScore: 100,
     concept: "스마트 워치를 찬 열정적인 테크 교수",
     skillName: "하이퍼 부스트", skillType: "ACTIVE",
     skillDescription: "15연속 빠른 입력 시 3초간 무적 자동 질주(피버)!",
     themeColor: "#F97316",
   },
   {
-    id: "koo_bm", name: "구병모", role: "male_prof", unlockScore: 100,
+    id: "koo_bm", name: "구병모", role: "male_prof", unlockScore: 120,
     concept: "골드 테크 배지를 단 위엄 있는 교수",
     skillName: "마스터 오버클럭", skillType: "PASSIVE",
     skillDescription: "에너지 회복량 +30%, 보안 퀴즈 오답 패널티 면제.",
@@ -91,6 +99,9 @@ export const SKILL = {
   LIM_CHIP_BONUS: 2,
   /** 박정용: 미리 보여 줄 발판 수 */
   PARK_GUIDE_COUNT: 5,
+  /** 임성국: 방향 실수를 버티는 횟수와 그때 잃는 에너지 */
+  LIM_SG_HOLDS: 2,
+  LIM_SG_ENERGY_COST: 0.15,
   /** 안영휘: 콤보 조건과 피버 지속 시간 */
   AHN_COMBO_WINDOW_MS: 400,
   AHN_FEVER_COMBO: 15,

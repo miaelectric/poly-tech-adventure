@@ -30,7 +30,7 @@ const QUIZ_PENALTY = 0.25;
 /** 손동작 조작: 제스처 입력이 키보드보다 느려 에너지 감소를 늦춤 */
 const HAND_DECAY_MUL = 0.6;
 
-/** turn/climb: 키보드·터치 (바라보는 방향 기준), left/right: 손동작 엄지 방향 (화면 기준 절대 방향) */
+/** left/right: 키보드·터치·손동작 (화면 기준 절대 방향), turn/climb: 바라보는 방향 기준 (피버 자동 질주용) */
 export type Action = "turn" | "climb" | "left" | "right";
 export type Dir = 1 | -1;
 
@@ -85,6 +85,8 @@ export interface EngineState {
   // ---- 스킬 상태 ----
   hasShield: boolean;
   shieldBreakAt: number;
+  /** 임성국 - 헤비 웨이트: 남은 버티기 횟수 */
+  holdsLeft: number;
   combo: number;
   lastInputAt: number;
   feverUntil: number;
@@ -131,6 +133,7 @@ export function createState(charId: CharacterId, best: number, handMode = false)
     nextGate: gateAfter(0), usedQuiz: new Set(), best,
     // 길완제: 게임 시작 시 hasShield = true
     hasShield: charId === "gil_wj", shieldBreakAt: -1e9,
+    holdsLeft: charId === "lim_sg" ? SKILL.LIM_SG_HOLDS : 0,
     combo: 0, lastInputAt: -1e9, feverUntil: -1e9, boostUntil: -1e9, chipFlashAt: -1e9, trail: [],
     camY: ground.y - VIEW_H * 0.62, scorePop: 0, fx: [], banner: null, frozenAt: null,
   };
@@ -233,6 +236,17 @@ export function useGameEngine({ charId, onGameOver, onUnlock, handMode = false }
         burst(s, s.x, s.y - 30, 16, "#34D399", "shard", 0.25);
         floatText(s, s.x, s.y - 70, "BACKUP RESTORED", "#34D399");
         sfx.shield();
+      } else if (s.holdsLeft > 0) {
+        // 임성국 - 헤비 웨이트: 떨어지지 않고 제자리에서 버틴다(방향만 바뀜)
+        s.holdsLeft -= 1;
+        s.facing = dir;
+        s.combo = 0;
+        s.energy = Math.max(0.05, s.energy - SKILL.LIM_SG_ENERGY_COST);
+        s.shieldBreakAt = now;
+        burst(s, s.x, s.y - 10, 14, "#EC4899", "shard", 0.2);
+        floatText(s, s.x, s.y - 70, `HEAVY HOLD · ${s.holdsLeft} LEFT`, "#EC4899");
+        sfx.wrong();
+        return;
       } else {
         s.facing = dir;
         fall(s, now);
