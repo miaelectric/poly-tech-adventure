@@ -63,11 +63,16 @@ function Shell({ children, className = "" }: { children: React.ReactNode; classN
   );
 }
 
+/** localStorage에 저장하는 랜덤 선택 값 */
+const RANDOM = "random";
+
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("start");
   const [gameKey, setGameKey] = useState(0);
   const [nickname, setNickname] = useState("");
   const [selected, setSelected] = useState<CharacterId>(DEFAULT_CHARACTER);
+  /** 랜덤 카드: 게임을 시작할 때마다 해금된 캐릭터 중 하나를 고른다 */
+  const [random, setRandom] = useState(false);
   const [best, setBest] = useState(0);
   const [devAll, setDevAll] = useState(false);
   const [topScore, setTopScore] = useState<number | null>(null);
@@ -113,7 +118,8 @@ export default function Home() {
     const nick = getItem(KEYS.nickname);
     if (nick) setNickname(nick);
     const ch = getItem(KEYS.character);
-    if (isCharacterId(ch) && isUnlocked(getCharacter(ch), b, dev)) setSelected(ch);
+    if (ch === RANDOM) setRandom(true);
+    else if (isCharacterId(ch) && isUnlocked(getCharacter(ch), b, dev)) setSelected(ch);
     if (getItem(KEYS.hand) === "1") { setHandOn(true); void hand.start(); }
     refreshTop();
 
@@ -136,6 +142,12 @@ export default function Home() {
   }, [refreshTop]);
 
   const startGame = () => {
+    if (random) {
+      const pool = CHARACTERS.filter((c) => isUnlocked(c, best, devAll));
+      const pick = pool[Math.floor(Math.random() * pool.length)] ?? CHARACTERS[0];
+      setSelected(pick.id);
+      showToast(`🎲 랜덤 캐릭터: ${pick.name}`);
+    }
     gameIdRef.current = requestGame(); // 게임마다 새 game_id
     setPrevBest(getInt(KEYS.best));
     setNewUnlocks([]);
@@ -153,7 +165,7 @@ export default function Home() {
     }
     setNickname(r.value);
     setItem(KEYS.nickname, r.value);
-    setItem(KEYS.character, selected);
+    setItem(KEYS.character, random ? RANDOM : selected);
     sfx.click();
     startGame();
   };
@@ -166,6 +178,7 @@ export default function Home() {
       setTimeout(() => setJiggle(null), 300);
       return;
     }
+    setRandom(false);
     setSelected(id);
     setItem(KEYS.character, id);
     sfx.click();
@@ -394,10 +407,10 @@ export default function Home() {
               {devAll && <span className="ml-1 text-amber-400">(DEV 전체 해금)</span>}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             {CHARACTERS.map((c) => {
               const unlocked = isUnlocked(c, best, devAll);
-              const sel = c.id === selected;
+              const sel = !random && c.id === selected;
               return (
                 <button key={c.id} type="button" aria-pressed={sel} onClick={() => handleSelect(c.id)}
                   className={`relative rounded-xl border p-1.5 pt-2 flex flex-col items-center transition active:scale-95 ${
@@ -416,6 +429,15 @@ export default function Home() {
                 </button>
               );
             })}
+            {/* 랜덤: 해금된 캐릭터 중 하나를 게임마다 무작위로 */}
+            <button type="button" aria-pressed={random} onClick={() => { setRandom(true); setItem(KEYS.character, RANDOM); sfx.click(); }}
+              className={`relative rounded-xl border p-1.5 pt-2 flex flex-col items-center transition active:scale-95 ${random ? "bg-slate-800" : "bg-slate-900/70 hover:bg-slate-800/80"}`}
+              style={{ borderColor: random ? "#E2E8F0" : "#334155", boxShadow: random ? "0 0 14px #E2E8F066" : undefined }}>
+              <span className={`w-[42px] h-[52px] grid place-items-center text-3xl ${random ? "animate-bounce" : ""}`} aria-hidden>🎲</span>
+              <span className="text-sm mt-0.5 text-slate-100">랜덤</span>
+              <span className="text-[10px] leading-tight text-slate-300">해금된 캐릭터 중</span>
+              {random && <span className="absolute -top-2 right-1 font-orbitron text-[8px] px-1.5 py-0.5 rounded-full text-slate-950 bg-slate-200">ON</span>}
+            </button>
           </div>
         </div>
 
@@ -485,14 +507,14 @@ export default function Home() {
         {/* 조작 안내 */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-xl border border-cyan-500/40 bg-slate-900/70 px-3 py-2">
-            <p className="font-orbitron text-cyan-300 tracking-widest">⟲ TURN</p>
-            <p className="text-slate-400">방향 전환 후 전진</p>
-            <p className="text-slate-500 text-[10px] mt-0.5">A · ← · Space · 좌측 버튼</p>
+            <p className="text-cyan-300 text-sm">◀ 왼쪽</p>
+            <p className="text-slate-400">다음 발판이 왼쪽이면</p>
+            <p className="text-slate-500 text-[10px] mt-0.5">A · ← · 왼쪽 버튼</p>
           </div>
           <div className="rounded-xl border border-amber-500/40 bg-slate-900/70 px-3 py-2">
-            <p className="font-orbitron text-amber-300 tracking-widest">▲ CLIMB</p>
-            <p className="text-slate-400">바라보는 방향으로 전진</p>
-            <p className="text-slate-500 text-[10px] mt-0.5">D · → · Enter · 우측 버튼</p>
+            <p className="text-amber-300 text-sm">오른쪽 ▶</p>
+            <p className="text-slate-400">다음 발판이 오른쪽이면</p>
+            <p className="text-slate-500 text-[10px] mt-0.5">D · → · 오른쪽 버튼</p>
           </div>
         </div>
       </section>
@@ -534,12 +556,11 @@ export default function Home() {
               </div>
             )}
             <ul className="text-xs text-slate-300 space-y-1.5 rounded-2xl border border-slate-700 p-3">
-              <li>▲ <b className="text-amber-300">CLIMB</b>: 바라보는 방향의 다음 발판으로 전진</li>
-              <li>⟲ <b className="text-cyan-300">TURN</b>: 방향을 바꾼 뒤 전진</li>
+              <li>◀ ▶ 다음 발판이 있는 쪽 버튼을 누르면 한 칸 올라가요.</li>
               <li>⚡ 빠르게 이동할수록 에너지가 충전돼요. 0이 되거나 방향을 틀리면 SYSTEM HALTED!</li>
               <li>💾 발판 위 데이터 칩은 에너지를 채워 줘요.</li>
               <li>🛡 30 · 50 · 80 섹터(이후 50마다) 보안 게이트 퀴즈 — 정답 시 에너지 100%</li>
-              <li>🔓 20 · 40 · 60 · 80 · 100 섹터 돌파 시 교수님 캐릭터 해금</li>
+              <li>🔓 20 · 40 · 60 · 80 · 100 · 120 섹터 돌파 시 교수님 캐릭터 해금</li>
             </ul>
             <button onClick={() => setShowSettings(false)}
               className="btn-3d mt-4 w-full py-2.5 rounded-2xl bg-gradient-to-b from-cyan-400 to-blue-600 text-white text-lg">

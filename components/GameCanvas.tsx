@@ -15,9 +15,9 @@ interface Props {
   handMode?: boolean;
 }
 
-// 조작: TURN = A / ← / Space, CLIMB = D / → / Enter (docs/PRD.md S2)
-const TURN_KEYS = new Set(["a", "A", "ArrowLeft", " "]);
-const CLIMB_KEYS = new Set(["d", "D", "ArrowRight", "Enter"]);
+// 조작: 화면 기준 왼쪽 = A / ←, 오른쪽 = D / → (다음 발판이 있는 쪽을 누른다. docs/PRD.md S2)
+const LEFT_KEYS = new Set(["a", "A", "ArrowLeft"]);
+const RIGHT_KEYS = new Set(["d", "D", "ArrowRight"]);
 
 export default function GameCanvas({ character, onGameOver, onUnlock, handMode = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -80,7 +80,7 @@ export default function GameCanvas({ character, onGameOver, onUnlock, handMode =
 
     const onKey = (e: KeyboardEvent) => {
       const s = stateRef.current;
-      const isTurn = TURN_KEYS.has(e.key), isClimb = CLIMB_KEYS.has(e.key);
+      const isTurn = LEFT_KEYS.has(e.key), isClimb = RIGHT_KEYS.has(e.key);
       if (isTurn || isClimb || e.key === "Escape" || e.key === "p" || e.key === "P") e.preventDefault();
       if (e.repeat) return; // 길게 누를 때의 자동 반복 입력은 무시
       if (s.quiz) {
@@ -93,8 +93,8 @@ export default function GameCanvas({ character, onGameOver, onUnlock, handMode =
         return;
       }
       if (e.key === "Escape" || e.key === "p" || e.key === "P") { pause(); return; }
-      if (isTurn) press("turn");
-      else if (isClimb) press("climb");
+      if (isTurn) press("left");
+      else if (isClimb) press("right");
     };
     window.addEventListener("keydown", onKey);
 
@@ -134,13 +134,13 @@ export default function GameCanvas({ character, onGameOver, onUnlock, handMode =
       {/* 하단 컨트롤러 */}
       <div className="absolute left-0 right-0 mx-auto flex items-end justify-between gap-3 px-4" style={{ maxWidth: VIEW_W, bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}>
         <button
-          onPointerDown={onPad("turn")}
-          aria-label="방향 전환 (TURN)"
+          onPointerDown={onPad("left")}
+          aria-label="왼쪽 발판으로"
           className="ctl-btn flex-1 h-[84px] rounded-2xl border-2 border-cyan-400/70 bg-gradient-to-b from-slate-800 to-slate-950 text-cyan-300 shadow-neon-cyan flex flex-col items-center justify-center select-none"
         >
-          <span className="text-3xl leading-none">⟲</span>
-          <span className="font-orbitron text-sm tracking-widest mt-1">TURN</span>
-          <span className="text-[10px] text-cyan-200/60">방향 전환 · A / ← / Space</span>
+          <span className="text-3xl leading-none">◀</span>
+          <span className="text-base mt-1">왼쪽</span>
+          <span className="text-[10px] text-cyan-200/60">A / ←</span>
         </button>
         <button
           onPointerDown={(e) => { e.preventDefault(); pause(); }}
@@ -150,13 +150,13 @@ export default function GameCanvas({ character, onGameOver, onUnlock, handMode =
           ❚❚
         </button>
         <button
-          onPointerDown={onPad("climb")}
-          aria-label="전진 / 오르기 (CLIMB)"
+          onPointerDown={onPad("right")}
+          aria-label="오른쪽 발판으로"
           className="ctl-btn flex-1 h-[84px] rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-800 to-slate-950 text-amber-300 shadow-neon-amber flex flex-col items-center justify-center select-none"
         >
-          <span className="text-3xl leading-none">▲</span>
-          <span className="font-orbitron text-sm tracking-widest mt-1">CLIMB</span>
-          <span className="text-[10px] text-amber-200/60">전진 · D / → / Enter</span>
+          <span className="text-3xl leading-none">▶</span>
+          <span className="text-base mt-1">오른쪽</span>
+          <span className="text-[10px] text-amber-200/60">D / →</span>
         </button>
       </div>
 

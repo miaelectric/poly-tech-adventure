@@ -1,4 +1,4 @@
-// 6종 캐릭터 2D SVG 아바타 (viewBox 0 0 64 80, 발끝 y≈78)
+// 7종 캐릭터 2D SVG 아바타 (viewBox 0 0 64 80, 발끝 y≈78)
 // 같은 SVG 문자열을 DOM(CharacterAvatar)과 Canvas(인게임, data URL 이미지)에서 함께 사용한다.
 // 여러 개가 한 문서에 인라인되므로 gradient/filter id를 쓰지 않고 단색 + 반투명 레이어로 표현한다.
 
@@ -133,6 +133,36 @@ const parkJy = svg(`
   <path d="M29 36 Q32.5 37.8 35.5 35.3" fill="none" stroke="${LINE}" stroke-width="1.5" stroke-linecap="round"/>
 `, "박정용");
 
+// ---------- 임성국: 키 크고 통통, 사각 안경, 살짝 갈색 피부, 니트 조끼 ----------
+const TAN = "#C98E62";
+const limSg = svg(`
+  <rect x="22.5" y="61" width="8.5" height="13" rx="3.5" fill="#1F2937" ${SW}/>
+  <rect x="33" y="61" width="8.5" height="13" rx="3.5" fill="#1F2937" ${SW}/>
+  <ellipse cx="26" cy="75.5" rx="6" ry="2.8" fill="#0F172A" ${SW}/>
+  <ellipse cx="38" cy="75.5" rx="6" ry="2.8" fill="#0F172A" ${SW}/>
+  <g transform="rotate(12 16 44)"><rect x="9.5" y="42" width="8" height="17" rx="4" fill="#F1F5F9" ${SW}/><circle cx="13.5" cy="60.5" r="3.6" fill="${TAN}" ${SW}/></g>
+  <g transform="rotate(-12 48 44)"><rect x="46.5" y="42" width="8" height="17" rx="4" fill="#F1F5F9" ${SW}/><circle cx="50.5" cy="60.5" r="3.6" fill="${TAN}" ${SW}/></g>
+  <path d="M15 47 Q15 39 23 39 L41 39 Q49 39 49 47 Q51 56 47 64 L17 64 Q13 56 15 47 Z" fill="#F1F5F9" ${SW}/>
+  <path d="M20 41 L44 41 Q48 52 45 64 L19 64 Q16 52 20 41 Z" fill="#BE185D" ${SW}/>
+  <path d="M26 39.5 L32 48 L38 39.5" fill="#F1F5F9" ${SW}/>
+  <path d="M32 48 V64" stroke="#831843" stroke-width="1.2"/>
+  <circle cx="32" cy="53" r=".9" fill="#FCE7F3"/><circle cx="32" cy="58" r=".9" fill="#FCE7F3"/>
+  <rect x="37" y="45" width="5" height="3" rx="1" fill="#22D3EE"/>
+  <ellipse cx="15.5" cy="25" rx="2.6" ry="3.4" fill="${TAN}" ${SW}/>
+  <ellipse cx="48.5" cy="25" rx="2.6" ry="3.4" fill="${TAN}" ${SW}/>
+  <ellipse cx="32" cy="24" rx="16.5" ry="15.5" fill="${TAN}" ${SW}/>
+  <path d="M15.5 22 Q15 6 32 6.5 Q49 6 48.5 22 Q47 13.5 40 12.5 Q32 11 24 12.5 Q17 14 15.5 22 Z" fill="#1C1410" ${SW}/>
+  <path d="M22 21.5 L29 21 M35 21 L42 21.5" stroke="#1C1410" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="26.5" cy="26.5" rx="1.8" ry="2.2" fill="${LINE}"/>
+  <ellipse cx="37.5" cy="26.5" rx="1.8" ry="2.2" fill="${LINE}"/>
+  <rect x="20.5" y="22.5" width="11" height="8" rx="2" fill="#E0F2FE" fill-opacity=".25" stroke="#0F172A" stroke-width="1.6"/>
+  <rect x="32.5" y="22.5" width="11" height="8" rx="2" fill="#E0F2FE" fill-opacity=".25" stroke="#0F172A" stroke-width="1.6"/>
+  <path d="M31.5 25.5 H32.5 M20.5 25 L16.5 24 M43.5 25 L47.5 24" stroke="#0F172A" stroke-width="1.4"/>
+  <ellipse cx="22" cy="32" rx="2.8" ry="1.6" fill="#E11D48" opacity=".3"/>
+  <ellipse cx="42" cy="32" rx="2.8" ry="1.6" fill="#E11D48" opacity=".3"/>
+  <path d="M28 33.5 Q32 37 36 33.5" fill="none" stroke="${LINE}" stroke-width="1.5" stroke-linecap="round"/>
+`, "임성국");
+
 // ---------- 길완제: 둥근 안경 + 셔츠/자켓 ----------
 const gilWj = svg(`
   ${legs("#334155", "#1F2937")}
@@ -205,6 +235,7 @@ export const AVATAR_SVG: Record<CharacterId, string> = {
   e_human: eHuman,
   lim_junga: limJunga,
   park_jy: parkJy,
+  lim_sg: limSg,
   gil_wj: gilWj,
   ahn_yh: ahnYh,
   koo_bm: kooBm,

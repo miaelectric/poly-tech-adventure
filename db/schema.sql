@@ -40,3 +40,6 @@ CREATE TABLE IF NOT EXISTS poly_tech_users (
 -- 로그인한 상태로 등록한 기록은 계정과 연결 (게스트 기록은 NULL)
 ALTER TABLE poly_tech_scores ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES poly_tech_users (id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_poly_tech_scores_user ON poly_tech_scores (user_id);
+
+-- 가입 뱃지: 뱃지 번호는 poly_tech_users.id, 발급일은 created_at. 메일을 보낸 시각만 따로 기록(중복 발송 방지)
+ALTER TABLE poly_tech_users ADD COLUMN IF NOT EXISTS badge_mailed_at TIMESTAMPTZ;

@@ -7,6 +7,8 @@ export interface Account {
   providers: LoginProvider[];
   user: { name: string | null; image: string | null; provider: LoginProvider | null; linked: boolean } | null;
   best_score: number | null;
+  /** 가입 뱃지 (로그인·기록 연결된 계정만) */
+  badge?: { code: string; image: string } | null;
 }
 
 const LABEL: Record<LoginProvider, string> = { google: "구글", kakao: "카카오" };
@@ -38,13 +40,19 @@ export default function LoginPanel({ account }: { account: Account | null }) {
     const u = account.user;
     return (
       <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/80 p-3 flex items-center gap-3">
-        <span className="w-9 h-9 rounded-full grid place-items-center text-lg shrink-0" style={{ background: u.provider === "kakao" ? "#FEE500" : "#fff" }}>
-          {u.provider === "kakao" ? <KakaoMark /> : <GoogleMark />}
-        </span>
+        {account.badge ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={account.badge.image} alt={`가입 뱃지 ${account.badge.code}`} title={`가입 뱃지 ${account.badge.code}`} className="w-11 h-11 rounded-full shrink-0" />
+        ) : (
+          <span className="w-9 h-9 rounded-full grid place-items-center text-lg shrink-0" style={{ background: u.provider === "kakao" ? "#FEE500" : "#fff" }}>
+            {u.provider === "kakao" ? <KakaoMark /> : <GoogleMark />}
+          </span>
+        )}
         <span className="flex-1 min-w-0">
           <span className="block truncate text-sm text-slate-100">{u.name ?? "로그인 사용자"}</span>
           <span className="block text-[11px] text-slate-400">
-            {u.provider ? `${LABEL[u.provider]} 계정` : "계정"} ·{" "}
+            {u.provider ? `${LABEL[u.provider]} 계정` : "계정"}
+            {account.badge && <span className="text-amber-300"> · 뱃지 {account.badge.code}</span>} ·{" "}
             {u.linked ? <span className="text-cyan-300">기록이 계정에 저장돼요</span> : <span className="text-amber-300">지금은 기록 연결을 못 해요</span>}
           </span>
         </span>

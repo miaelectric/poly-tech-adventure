@@ -8,7 +8,9 @@ import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import KakaoProvider from "next-auth/providers/kakao";
+import { after } from "next/server";
 import { upsertUser } from "@/lib/score_store";
+import { onSignup } from "@/lib/signup";
 
 export type LoginProvider = "google" | "kakao";
 
@@ -22,6 +24,11 @@ export function enabledProviders(): LoginProvider[] {
   return list;
 }
 
+// 카카오 이메일은 동의항목 '카카오계정(이메일)'을 켠 앱(비즈 앱)에서만 받을 수 있어 KAKAO_EMAIL=1일 때만 요청한다
+function kakaoScope() {
+  return env("KAKAO_EMAIL") === "1" ? "profile_nickname account_email" : "profile_nickname";
+}
+
 function providers() {
   const list = [];
   if (env("GOOGLE_CLIENT_ID") && env("GOOGLE_CLIENT_SECRET")) {
@@ -29,8 +36,8 @@ function providers() {
       GoogleProvider({
         clientId: env("GOOGLE_CLIENT_ID"),
         clientSecret: env("GOOGLE_CLIENT_SECRET"),
-        // 이름만 쓰므로 이메일 권한은 요청하지 않는다
-        authorization: { params: { scope: "openid profile" } },
+        // 이메일은 가입 뱃지 메일 발송과 가입자 명단(구글 시트)에만 쓰고 DB에는 저장하지 않는다
+        authorization: { params: { scope: "openid profile email" } },
       }),
     );
   }
@@ -40,7 +47,7 @@ function providers() {
         // 카카오 REST API 키. Client Secret을 켜지 않았다면 비워 둬도 된다.
         clientId: env("KAKAO_CLIENT_ID"),
         clientSecret: env("KAKAO_CLIENT_SECRET"),
-        authorization: { url: "https://kauth.kakao.com/oauth/authorize", params: { scope: "profile_nickname" } },
+        authorization: { url: "https://kauth.kakao.com/oauth/authorize", params: { scope: kakaoScope() } },
         // Client Secret을 안 쓰면 client_id만 보내는 방식으로 토큰을 받는다
         ...(env("KAKAO_CLIENT_SECRET") ? {} : { client: { token_endpoint_auth_method: "none" } }),
       }),
@@ -67,17 +74,26 @@ export const authOptions: NextAuthOptions = {
             displayName: user?.name ?? null,
           });
           token.uid = u.id;
+          if (u.created) {
+            const info = { id: u.id, createdAt: u.createdAt, provider: account.provider, name: user?.name ?? null, email: user?.email ?? null };
+            // 메일·시트는 응답을 보낸 뒤에 처리해 로그인이 느려지지 않게 한다
+            after(() => onSignup(info));
+          }
         } catch (e) {
           // 저장소가 없어도 로그인 자체는 되게 한다(기록 연결만 빠짐)
           console.error("upsertUser failed", e);
         }
       }
+      // 이메일은 첫 로그인 때 메일·시트에만 쓰고 토큰에는 남기지 않는다
+      delete token.email;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = typeof token.uid === "number" ? token.uid : null;
         session.user.provider = (token.provider as LoginProvider | undefined) ?? null;
+        // 이메일은 세션(쿠키)에 실어 보내지 않는다
+        session.user.email = null;
       }
       return session;
     },

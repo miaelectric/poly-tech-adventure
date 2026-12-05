@@ -8,10 +8,10 @@
 
 ## 1. 한눈에 보기
 
-- **장르:** '무한의 계단'식 하이퍼 캐주얼 웹 게임을 스마트 물류 컨베이어 테마로 바꾼 것. 오르기(CLIMB)와 방향 전환(TURN) 두 가지 조작으로 발판을 오른다.
+- **장르:** '무한의 계단'식 하이퍼 캐주얼 웹 게임을 스마트 물류 컨베이어 테마로 바꾼 것. 다음 발판이 있는 쪽(왼쪽/오른쪽)을 누르는 두 가지 조작으로 발판을 오른다.
 - **기술:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · Canvas 2D 렌더링 · Neon Postgres(`@neondatabase/serverless`) · Vercel(`sin1` 리전) · MediaPipe Hand Landmarker(`@mediapipe/tasks-vision` 1.2.3, 손동작 조작).
 - **조작 방법:**
-  - 키보드: `A`/`←`/`Space` = TURN, `D`/`→`/`Enter` = CLIMB, `Esc`/`P` = 일시정지, 퀴즈는 `1`~`3`
+  - 키보드: `A`/`←` = 왼쪽, `D`/`→` = 오른쪽(화면 기준), `Esc`/`P` = 일시정지, 퀴즈는 `1`~`3`
   - 터치: 화면 하단 버튼
   - **손동작(카메라):** 주먹 쥐고 엄지 👈/👉 = 그 방향 발판으로, 👍 = 시작/재가동, 👎 = 일시정지, 퀴즈는 손가락 1·2·3개
 - **주소:** `/` = 랜딩 페이지(게임 소개: 플레이 방법·조작·캐릭터·구역·퀴즈 맛보기·실시간 TOP 5), `/play` = 게임. 예전 주소 `/landing`은 `next.config.ts`에서 `/`로 영구 리다이렉트한다.
@@ -54,10 +54,10 @@ components/
   LoginPanel.tsx         시작 화면 로그인 카드 (구글·카카오 버튼 / 계정 표시·로그아웃)
   landing/QuizDemo.tsx   랜딩용 퀴즈 맛보기 (샘플 3문제, 실제 풀은 lib/quiz.ts)
   landing/TopRunners.tsx 랜딩용 TOP 5 (GET /api/scores 재사용)
-hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 6가지 캐릭터 스킬
+hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 7가지 캐릭터 스킬
 lib/
   auth.ts                next-auth 설정(authOptions), currentUser(), enabledProviders()
-  characters.ts          캐릭터 6종 + 스킬 수치 SKILL (클라이언트·서버 공용)
+  characters.ts          캐릭터 7종 + 스킬 수치 SKILL (클라이언트·서버 공용)
   game_rules.js          닉네임·점수·game_id 검증, 최소 플레이 시간 (화면과 API가 같이 씀)
   score_store.js         DB 접근은 이 파일에서만 한다 (Neon / 개발용 메모리)
   quiz.ts                퀴즈 16문제, 게이트 섹터(30·50·80, 이후 50마다)
@@ -84,8 +84,8 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 ### 게임 엔진 (`hooks/useGameEngine.ts`)
 - 상태는 `stateRef`(뮤터블 객체)에 둔다. React state는 퀴즈 창과 일시정지 표시에만 쓴다. `tick(now, dt)`은 `GameCanvas`의 rAF 루프가 호출한다.
 - `Action`은 네 가지다.
-  - `turn` / `climb`: 키보드·터치용. 캐릭터가 바라보는 방향 기준이다.
-  - `left` / `right`: 손동작용. 화면 기준 절대 방향이다.
+  - `left` / `right`: 키보드·터치·손동작 모두 이것을 쓴다. 화면 기준 절대 방향이다.
+  - `turn` / `climb`: 바라보는 방향 기준. 지금은 입력에 연결돼 있지 않고 피버 자동 질주(`climb`)에만 쓴다.
 - 이동 중에 들어온 입력은 하나까지 `queued`에 저장해 두었다가 착지하면 실행한다.
 - 스킬 수치는 `lib/characters.ts`의 `SKILL`에서 바꾼다. 스킬 명세는 TRD §3.3에 있다.
 - 손동작 모드(`handMode`)에서는 에너지 감소에 `HAND_DECAY_MUL = 0.6`을 곱한다.
@@ -133,6 +133,8 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 퀴즈 오답 패널티는 에너지 −25%이고, 에너지가 0.12 아래로는 내려가지 않는다. 구병모는 패널티를 면제받는다.
 
 ## 6. 변경 이력
+- **2026-12-05** 키보드·터치 조작을 TURN/CLIMB에서 화면 기준 왼쪽/오른쪽으로 바꿨다(Space/Enter 단축키 제거). 캐릭터 선택에 🎲 랜덤 카드를 추가했다(4열 그리드).
+- **2026-12-05** 캐릭터 임성국(`lim_sg`, 60 해금, 스킬 '헤비 웨이트')을 박정용과 길완제 사이에 추가했다. 길완제·안영휘·구병모 해금을 80·100·120으로 옮겼다. 가입 뱃지(`/api/badge`, `lib/signup/*`)와 Resend 메일, 가입자 명단(구글 시트·노션 DB)을 추가했다. 구글 로그인에 `email` 권한을 추가했다(이메일은 DB·쿠키에 저장 안 함).
 - **2026-12-02** 랜딩 페이지 `/landing`을 추가했다(`app/landing/page.tsx`, `components/landing/*`, `globals.css`의 `landing-*` 애니메이션). 단독 HTML 내보내기(`npm run landing:html` → `landing.html`)를 추가했다.
 - **2026-12-03** 개인정보처리방침 `/privacy`를 추가하고 랜딩 푸터와 로그인 카드에 링크했다. 구글 OAuth를 게임 전용 프로젝트로 옮겼다.
 - **2026-12-03** 구글·카카오 로그인(선택)을 추가했다(next-auth v4, `poly_tech_users`, `poly_tech_scores.user_id`, `/api/me`, `LoginPanel`).

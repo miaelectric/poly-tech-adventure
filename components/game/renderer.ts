@@ -387,6 +387,7 @@ function skillStatus(s: EngineState, now: number): { text: string; color: string
     case "e_human": return { text: "에너지 감소 -10%", color: "#22D3EE" };
     case "lim_junga": return { text: now - s.chipFlashAt < 900 ? "칩 획득! +2 SECTOR" : "데이터 칩 +2 SECTOR", color: "#C084FC" };
     case "park_jy": return { text: "경로 가이드 ON", color: "#60A5FA" };
+    case "lim_sg": return s.holdsLeft > 0 ? { text: `헤비 웨이트 ${s.holdsLeft}회`, color: "#F472B6" } : { text: "헤비 웨이트 소진", color: "#64748B" };
     case "gil_wj": return s.hasShield ? { text: "백업 실드 READY", color: "#34D399" } : { text: "백업 실드 USED", color: "#64748B" };
     case "ahn_yh":
       if (isFever(s, now)) return { text: `FEVER ${((s.feverUntil - now) / 1000).toFixed(1)}s`, color: "#FB923C", progress: (s.feverUntil - now) / SKILL.AHN_FEVER_MS };
@@ -429,7 +430,7 @@ function drawHud(ctx: Ctx, s: EngineState, img: HTMLImageElement | undefined, sp
   // 스킬 상태 칩
   ctx.font = `12px ${FONT_KR}`;
   const tw = ctx.measureText(st.text).width + 20;
-  const active = s.charId !== "gil_wj" || s.hasShield;
+  const active = (s.charId !== "gil_wj" || s.hasShield) && (s.charId !== "lim_sg" || s.holdsLeft > 0);
   const pulse = active ? 0.5 + 0.5 * Math.sin(now / 250) : 0;
   ctx.fillStyle = "rgba(15,23,42,0.9)";
   ctx.strokeStyle = st.color;

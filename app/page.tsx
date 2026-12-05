@@ -13,7 +13,7 @@ const HERO_SRC = avatarDataUrl("e_human");
 export const metadata: Metadata = {
   title: "폴리의 테크 모험 — 스마트 물류 아케이드",
   description:
-    "컨베이어 발판을 오르고, 보안 퀴즈를 통과하고, 6명의 캐릭터를 해금하세요. 키보드·터치·손동작으로 즐기는 무료 웹 게임.",
+    "컨베이어 발판을 오르고, 보안 퀴즈를 통과하고, 7명의 캐릭터를 해금하세요. 키보드·터치·손동작으로 즐기는 무료 웹 게임.",
 };
 
 const ZONES = [
@@ -28,8 +28,8 @@ const CONTROLS = [
     icon: "⌨️",
     title: "키보드",
     rows: [
-      ["TURN", "A · ← · Space"],
-      ["CLIMB", "D · → · Enter"],
+      ["◀ 왼쪽", "A · ←"],
+      ["오른쪽 ▶", "D · →"],
       ["일시정지", "Esc · P"],
       ["퀴즈", "1 · 2 · 3"],
     ],
@@ -38,8 +38,8 @@ const CONTROLS = [
     icon: "📱",
     title: "터치",
     rows: [
-      ["TURN", "왼쪽 버튼"],
-      ["CLIMB", "오른쪽 버튼"],
+      ["◀ 왼쪽", "왼쪽 버튼"],
+      ["오른쪽 ▶", "오른쪽 버튼"],
       ["일시정지", "❚❚ 버튼"],
       ["퀴즈", "보기 누르기"],
     ],
@@ -156,7 +156,7 @@ export default function Landing() {
             <TechHero id="e_human" color="#06B6D4" />
             <div className="grid grid-cols-3 text-center border-t border-slate-800 divide-x divide-slate-800">
               {[
-                ["6", "캐릭터"],
+                ["7", "캐릭터"],
                 ["16", "보안 퀴즈"],
                 ["3", "조작 방식"],
               ].map(([n, l]) => (
@@ -173,7 +173,7 @@ export default function Landing() {
       {/* 플레이 방법 */}
       <section id="how" className="px-4 py-16 sm:py-24 scroll-mt-14">
         <div className="max-w-5xl mx-auto">
-          <SectionTitle eyebrow="HOW TO PLAY" title="버튼은 단 두 개" desc="발판은 왼쪽·오른쪽 대각선으로 이어져요. 다음 발판이 같은 방향이면 CLIMB, 반대 방향이면 TURN!" />
+          <SectionTitle eyebrow="HOW TO PLAY" title="버튼은 단 두 개" desc="발판은 왼쪽·오른쪽 대각선으로 이어져요. 다음 발판이 있는 쪽 버튼을 누르면 끝!" />
           <div className="grid md:grid-cols-2 gap-8 items-center">
             <div className="relative rounded-3xl border border-slate-700 bg-slate-950/70 p-6 overflow-hidden">
               <svg viewBox="0 0 340 280" className="w-full h-auto" aria-label="지그재그로 이어진 발판 예시">
@@ -185,26 +185,26 @@ export default function Landing() {
                 ))}
                 <image href={HERO_SRC} x="169" y="134" width="38" height="48" className="animate-bob" />
                 {/* 다음 발판으로 가는 조작 */}
-                <text x="162" y="228" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
-                <text x="222" y="188" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
-                <text x="16" y="148" fill="#F59E0B" fontSize="11" fontFamily="Orbitron">⟲ TURN</text>
-                <text x="222" y="108" fill="#F59E0B" fontSize="11" fontFamily="Orbitron">⟲ TURN</text>
-                <text x="282" y="68" fill="#67E8F9" fontSize="11" fontFamily="Orbitron">▲ CLIMB</text>
+                <text x="160" y="232" fill="#F59E0B" fontSize="12">오른쪽 ▶</text>
+                <text x="220" y="192" fill="#F59E0B" fontSize="12">오른쪽 ▶</text>
+                <text x="44" y="152" fill="#67E8F9" fontSize="12">◀ 왼쪽</text>
+                <text x="220" y="112" fill="#F59E0B" fontSize="12">오른쪽 ▶</text>
+                <text x="280" y="72" fill="#F59E0B" fontSize="12">오른쪽 ▶</text>
               </svg>
             </div>
             <div className="grid gap-4">
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-950/70 p-5 flex gap-4 items-start">
-                <span className="shrink-0 font-orbitron text-cyan-300 text-xl w-16 h-16 rounded-2xl bg-cyan-500/10 grid place-items-center">▲</span>
+                <span className="shrink-0 text-cyan-300 text-xl w-16 h-16 rounded-2xl bg-cyan-500/10 grid place-items-center">◀</span>
                 <div>
-                  <h3 className="text-xl text-slate-50">CLIMB <span className="text-slate-400 text-base">· 전진</span></h3>
-                  <p className="text-slate-400 mt-1">바라보는 방향으로 한 칸 올라가요.</p>
+                  <h3 className="text-xl text-slate-50">왼쪽</h3>
+                  <p className="text-slate-400 mt-1">다음 발판이 왼쪽 위에 있으면 왼쪽 버튼.</p>
                 </div>
               </div>
               <div className="rounded-2xl border border-amber-400/40 bg-slate-950/70 p-5 flex gap-4 items-start">
-                <span className="shrink-0 font-orbitron text-amber-300 text-xl w-16 h-16 rounded-2xl bg-amber-500/10 grid place-items-center">⟲</span>
+                <span className="shrink-0 text-amber-300 text-xl w-16 h-16 rounded-2xl bg-amber-500/10 grid place-items-center">▶</span>
                 <div>
-                  <h3 className="text-xl text-slate-50">TURN <span className="text-slate-400 text-base">· 방향 전환</span></h3>
-                  <p className="text-slate-400 mt-1">몸을 돌린 뒤 반대쪽 발판으로 올라가요.</p>
+                  <h3 className="text-xl text-slate-50">오른쪽</h3>
+                  <p className="text-slate-400 mt-1">다음 발판이 오른쪽 위에 있으면 오른쪽 버튼.</p>
                 </div>
               </div>
               <div className="rounded-2xl border border-slate-700 bg-slate-950/70 p-5 flex gap-4 items-start">
@@ -259,7 +259,7 @@ export default function Landing() {
       {/* 캐릭터 */}
       <section id="characters" className="px-4 py-16 sm:py-24 scroll-mt-14">
         <div className="max-w-5xl mx-auto">
-          <SectionTitle eyebrow="CHARACTERS" title="6명의 오퍼레이터를 해금하세요" desc="최고 기록이 20 · 40 · 60 · 80 · 100 섹터를 넘을 때마다 새 캐릭터와 고유 스킬이 열려요." />
+          <SectionTitle eyebrow="CHARACTERS" title="7명의 오퍼레이터를 해금하세요" desc="최고 기록이 20 · 40 · 60 · 80 · 100 · 120 섹터를 넘을 때마다 새 캐릭터와 고유 스킬이 열려요." />
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {CHARACTERS.map((c) => (
               <article

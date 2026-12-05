@@ -14,7 +14,7 @@ interface Props {
   className?: string;
 }
 
-/** 6종 캐릭터 SVG 아바타 (components/CharacterAvatar.tsx, docs/TRD.md §4) */
+/** 7종 캐릭터 SVG 아바타 (components/CharacterAvatar.tsx, docs/TRD.md §4) */
 export default function CharacterAvatar({ id, size = 48, bob = false, locked = false, className = "" }: Props) {
   const w = Math.round((size * AVATAR_VIEW_W) / AVATAR_VIEW_H);
   return (

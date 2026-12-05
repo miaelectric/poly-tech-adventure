@@ -32,9 +32,10 @@ export type CharacterId =
   | 'e_human'     // E조인간 (기본)
   | 'lim_junga'   // 임정아 (20)
   | 'park_jy'     // 박정용 (40)
-  | 'gil_wj'      // 길완제 (60)
-  | 'ahn_yh'      // 안영휘 (80)
-  | 'koo_bm';     // 구병모 (100)
+  | 'lim_sg'      // 임성국 (60)
+  | 'gil_wj'      // 길완제 (80)
+  | 'ahn_yh'      // 안영휘 (100)
+  | 'koo_bm';     // 구병모 (120)
 
 export interface CharacterSpec {
   id: CharacterId;
@@ -62,9 +63,13 @@ export interface CharacterSpec {
 #### 박정용 (`park_jy`) - 경로 예측 알고리즘
 - 렌더링 레이어에서 현재 위치 기준 `index + 1` ~ `index + 5` 발판 사이에 발광하는 점선(SVG/Canvas Line)으로 이동 경로 가이드 렌더링.
 
+#### 임성국 (`lim_sg`) - 헤비 웨이트
+- 게임 시작 시 `holdsLeft = SKILL.LIM_SG_HOLDS`(2).
+- 입력 방향이 다음 발판과 다를 때(실드가 없으면) `holdsLeft > 0`이면 추락 대신 제자리에 남고 방향만 바뀐다. `energy -= SKILL.LIM_SG_ENERGY_COST`(0.15, 최소 0.05), `holdsLeft -= 1`, 콤보 초기화.
+
 #### 길완제 (`gil_wj`) - 긴급 백업 시스템
 - 게임 시작 시 `hasShield = true` 초기화.
-- 사용자의 입력 방향(TURN vs CLIMB)이 다음 발판 방향과 불일치할 때, `hasShield === true`이면 게임 오버를 취소하고 자동으로 올바른 방향으로 보정 이동한 뒤 `hasShield = false`로 전환 (실드 파괴 이펙트 출력).
+- 사용자가 누른 방향(왼쪽/오른쪽)이 다음 발판 방향과 불일치할 때, `hasShield === true`이면 게임 오버를 취소하고 자동으로 올바른 방향으로 보정 이동한 뒤 `hasShield = false`로 전환 (실드 파괴 이펙트 출력).
 
 #### 안영휘 (`ahn_yh`) - 하이퍼 부스트
 - 연속 입력 카운터 `combo` 추적 (입력 간격 0.4초 이내 유지 시 증가).
