@@ -6,8 +6,9 @@ import QuizDemo from "@/components/landing/QuizDemo";
 import TopRunners from "@/components/landing/TopRunners";
 import { CHARACTERS } from "@/lib/characters";
 import { avatarDataUrl } from "@/lib/avatars";
-
+import { ROBOT_SVG } from "@/lib/brand";
 const HERO_SRC = avatarDataUrl("e_human");
+
 
 // 랜딩 페이지 (/): 게임 소개 + 게임(/play)으로 보내는 CTA
 export const metadata: Metadata = {
@@ -101,7 +102,8 @@ export default function Landing() {
       <header className="sticky top-0 z-20 backdrop-blur-md bg-[#0B1120]/75 border-b border-cyan-500/20">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <span className="flex items-center gap-2">
-            <CharacterAvatar id="e_human" size={30} />
+            {/* 브랜드 로고: 로봇 폴리 (lib/brand.ts, 파비콘 app/icon.svg와 같은 그림) */}
+            <span className="w-9 h-9 shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: ROBOT_SVG }} />
             <span className="neon-title text-lg">폴리의 테크 모험</span>
           </span>
           <nav className="flex items-center gap-4 text-sm">
