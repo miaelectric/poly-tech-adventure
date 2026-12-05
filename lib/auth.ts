@@ -10,7 +10,7 @@ import GoogleProvider from "next-auth/providers/google";
 import KakaoProvider from "next-auth/providers/kakao";
 import { after } from "next/server";
 import { upsertUser } from "@/lib/score_store";
-import { onSignup } from "@/lib/signup";
+import { hasSignupWork, onLogin } from "@/lib/signup";
 
 export type LoginProvider = "google" | "kakao";
 
@@ -74,11 +74,9 @@ export const authOptions: NextAuthOptions = {
             displayName: user?.name ?? null,
           });
           token.uid = u.id;
-          if (u.created) {
-            const info = { id: u.id, createdAt: u.createdAt, provider: account.provider, name: user?.name ?? null, email: user?.email ?? null };
-            // 메일·시트는 응답을 보낸 뒤에 처리해 로그인이 느려지지 않게 한다
-            after(() => onSignup(info));
-          }
+          // 뱃지 메일·가입자 명단: 아직 안 한 게 있으면(기존 가입자 포함) 응답을 보낸 뒤에 처리한다
+          const info = { id: u.id, createdAt: u.createdAt, provider: account.provider, name: user?.name ?? null, email: user?.email ?? null, mailed: u.mailed, listed: u.listed };
+          if (hasSignupWork(info)) after(() => onLogin(info));
         } catch (e) {
           // 저장소가 없어도 로그인 자체는 되게 한다(기록 연결만 빠짐)
           console.error("upsertUser failed", e);

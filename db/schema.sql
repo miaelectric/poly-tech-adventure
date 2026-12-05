@@ -43,3 +43,5 @@ CREATE INDEX IF NOT EXISTS idx_poly_tech_scores_user ON poly_tech_scores (user_i
 
 -- 가입 뱃지: 뱃지 번호는 poly_tech_users.id, 발급일은 created_at. 메일을 보낸 시각만 따로 기록(중복 발송 방지)
 ALTER TABLE poly_tech_users ADD COLUMN IF NOT EXISTS badge_mailed_at TIMESTAMPTZ;
+-- 가입자 명단(구글 시트·노션)에 적은 시각. 비어 있으면 다음 로그인 때 적는다(기존 가입자 포함)
+ALTER TABLE poly_tech_users ADD COLUMN IF NOT EXISTS signup_listed_at TIMESTAMPTZ;
