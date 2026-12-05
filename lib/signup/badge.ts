@@ -14,6 +14,3 @@ export function siteUrl() {
 export function badgeImageUrl(no: number, issuedAt: string) {
   return `${siteUrl()}/api/badge?no=${no}&d=${issuedAt.slice(0, 10)}`;
 }
-
-/** 로봇 캐릭터 이미지 (뱃지·랜딩 로고 공용). 실제 이미지를 받으면 이 경로만 바꾼다 */
-export const ROBOT_SRC = "/brand/robot.svg";

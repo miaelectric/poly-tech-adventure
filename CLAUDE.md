@@ -42,6 +42,8 @@ app/
   privacy/page.tsx       /privacy 개인정보처리방침 (구글 OAuth 앱 게시에 필요. 저장 항목이 바뀌면 같이 고친다)
   play/page.tsx          /play 게임: S1 시작 / S2 게임 / S4 결과 화면, 손동작 스위치, 점수 전송
   layout.tsx, globals.css
+  icon.svg               파비콘 (lib/brand.ts의 로봇과 같은 그림)
+  api/badge/route.tsx    GET: 가입 뱃지 PNG (next/og)
   api/games/route.ts     POST: 게임 시작 시 game_id 발급
   api/scores/route.ts    GET: TOP 20 / POST: 점수 등록 (검증 → lib/score_store.js, 로그인 시 user_id 연결)
   api/auth/[...nextauth]/route.ts  next-auth 콜백 (/api/auth/callback/google, /kakao)
@@ -56,6 +58,8 @@ components/
   landing/TopRunners.tsx 랜딩용 TOP 5 (GET /api/scores 재사용)
 hooks/useGameEngine.ts   게임 엔진: 발판 생성, 점프, 에너지, 퀴즈, 해금, 7가지 캐릭터 스킬
 lib/
+  brand.ts               브랜드 로봇 '폴리' SVG (랜딩 로고·가입 뱃지 공용, ASCII만 사용)
+  signup/                가입 뱃지(badge.ts)·메일(mailer.ts, Resend)·명단(sheet.ts 구글 시트, notion.ts 노션)
   auth.ts                next-auth 설정(authOptions), currentUser(), enabledProviders()
   characters.ts          캐릭터 7종 + 스킬 수치 SKILL (클라이언트·서버 공용)
   game_rules.js          닉네임·점수·game_id 검증, 최소 플레이 시간 (화면과 API가 같이 씀)
@@ -133,6 +137,7 @@ camera/                  원본 파이썬 손동작 인식기 (로컬 참고용,
 - 퀴즈 오답 패널티는 에너지 −25%이고, 에너지가 0.12 아래로는 내려가지 않는다. 구병모는 패널티를 면제받는다.
 
 ## 6. 변경 이력
+- **2026-12-05** 브랜드 로봇 '폴리'(`lib/brand.ts`)를 만들어 랜딩 로고, 가입 뱃지, 파비콘(`app/icon.svg`)에 적용했다.
 - **2026-12-05** 키보드·터치 조작을 TURN/CLIMB에서 화면 기준 왼쪽/오른쪽으로 바꿨다(Space/Enter 단축키 제거). 캐릭터 선택에 🎲 랜덤 카드를 추가했다(4열 그리드).
 - **2026-12-05** 캐릭터 임성국(`lim_sg`, 60 해금, 스킬 '헤비 웨이트')을 박정용과 길완제 사이에 추가했다. 길완제·안영휘·구병모 해금을 80·100·120으로 옮겼다. 가입 뱃지(`/api/badge`, `lib/signup/*`)와 Resend 메일, 가입자 명단(구글 시트·노션 DB)을 추가했다. 구글 로그인에 `email` 권한을 추가했다(이메일은 DB·쿠키에 저장 안 함).
 - **2026-12-02** 랜딩 페이지 `/landing`을 추가했다(`app/landing/page.tsx`, `components/landing/*`, `globals.css`의 `landing-*` 애니메이션). 단독 HTML 내보내기(`npm run landing:html` → `landing.html`)를 추가했다.
