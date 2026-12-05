@@ -3,7 +3,7 @@
 //   GOOGLE_SHEET_ID              시트 주소의 /d/<여기>/ 부분
 //   GOOGLE_SHEET_RANGE           (선택) 기본 "가입자!A:G"
 //   GOOGLE_SA_EMAIL              서비스 계정 이메일 (시트를 이 주소에 '편집자'로 공유)
-//   GOOGLE_SA_PRIVATE_KEY        서비스 계정 JSON의 private_key (\n 이스케이프 그대로 넣어도 됨)
+//   GOOGLE_SA_PRIVATE_KEY        서비스 계정 JSON의 private_key (JSON 파일 내용 전체를 넣어도 됨)
 // 열 순서: 가입 시각 | 뱃지 번호 | 제공자 | 이름 | 이메일 | user_id | 메일 발송
 import { createSign } from "node:crypto";
 
@@ -16,6 +16,26 @@ export function sheetEnabled() {
 const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 
 let cached: { token: string; exp: number } | null = null;
+
+/**
+ * GOOGLE_SA_PRIVATE_KEY를 PEM으로 정리한다. 붙여 넣는 방식이 달라도 읽히게:
+ * JSON 파일 전체 / 따옴표로 감싼 값 / "\n" 이스케이프 / Windows 줄바꿈 / 줄바꿈이 사라진 한 줄
+ */
+export function privateKey(raw = env("GOOGLE_SA_PRIVATE_KEY")) {
+  let v = raw.trim();
+  if (v.startsWith("{")) {
+    try {
+      v = String((JSON.parse(v) as { private_key?: string }).private_key ?? "");
+    } catch {
+      /* JSON이 아니면 그대로 쓴다 */
+    }
+  }
+  v = v.replace(/\\n/g, "\n").replace(/\r/g, "");
+  const m = v.match(/-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/);
+  if (!m) return v;
+  const body = m[1].replace(/[^A-Za-z0-9+/=]/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${(body.match(/.{1,64}/g) ?? []).join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
 
 async function accessToken() {
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
@@ -30,7 +50,7 @@ async function accessToken() {
       exp: now + 3600,
     }),
   );
-  const key = env("GOOGLE_SA_PRIVATE_KEY").replace(/\n/g, "\n");
+  const key = privateKey();
   const sig = createSign("RSA-SHA256").update(`${head}.${claim}`).sign(key).toString("base64url");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
